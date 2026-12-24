@@ -2,9 +2,12 @@
 
 Community contributions are welcome on any item below!
 
-## Near-Term (v3.6)
+## Shipped in v3.7 / v3.7.1
+- [x] **Matching Top-Strip Portraits (`v3.7`):** 16 cel-shaded `240×240` bust frames (`8` per character) driving a fluid 30 fps `PerchStrip` with double-blinks, caption-synced lip-sync, breathing bob, head sway, and `0.0%` CPU pause when hidden.
+- [x] **Parent-Space Walk Arms & OWNverse `Standing` Pose (`v3.7`–`v3.7.1`):** Fixed lowered-arm axis twisting via `preRot[]`, balanced stride/elbow kinematics, added landing cushion, widened cardigan/waist clearance (`±1.18 rad`), and adopted exact `Standing.json` / `A-shape.json` quaternions.
+
+## Near-Term (v3.8)
 - [ ] **`.p3a` Motion-Capture Animation Player:** Offline baker converting user-supplied free Mixamo `.fbx` or `.vrma` clips (`Walking`, `Rumba`, `Hip-Hop`, `Idle`) into tiny SLERP quaternion tracks.
-- [ ] **Matching Top-Strip Portraits:** Render `AvatarSample A` portraits for `PerchStrip` so the in-app rail matches the active 3D character.
 - [ ] **In-App Character Preview Carousel:** Live miniature preview card when switching avatars in Pose & Animation Studio.
 
 ## Mid-Term (v4.0)

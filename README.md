@@ -82,10 +82,10 @@ All screenshots below are **unedited captures from a real Realme C2 (2 GB RAM, A
 
 <div align="center">
 
-| Default (`Double Peace`) | AvatarSample A (`A-Shape`) | Live 3D Keyboard Typing | Pose & Animation Studio |
+| Default (`Double Peace`) | AvatarSample A (`Standing`) | Live 3D Keyboard Typing | Pose & Animation Studio |
 | :---: | :---: | :---: | :---: |
-| <img src="docs/images/character-cream-tee.png" width="210" alt="Default Cream Tee Double Peace on Realme C2" /> | <img src="docs/images/character-cardigan.png" width="210" alt="AvatarSample A Cardigan on Realme C2" /> | <img src="docs/images/keyboard-typing.png" width="210" alt="Custom 3D keyboard typing overlay on Gboard" /> | <img src="docs/images/pose-studio.png" width="210" alt="Perch Pose and Animation Studio 3.5" /> |
-| Zero shorts clipping · exact VRM1 quats | Alpha-masked lace, ruffles & teal nails | Alternating L/R taps + key sparkles | Live character swap & 14 poses |
+| <img src="docs/images/character-cream-tee.png" width="210" alt="Default Cream Tee Double Peace on Realme C2" /> | <img src="docs/images/character-cardigan.png" width="210" alt="AvatarSample A Cardigan Standing pose on Realme C2" /> | <img src="docs/images/keyboard-typing.png" width="210" alt="Custom 3D keyboard typing overlay on Gboard" /> | <img src="docs/images/pose-studio.png" width="210" alt="Perch Pose and Animation Studio 3.7" /> |
+| Zero shorts clipping · exact VRM1 quats | Exact `Standing` pose · clean waist clearance | Alternating L/R taps + key sparkles | Matching top bar · 14 poses |
 
 </div>
 
@@ -93,7 +93,7 @@ All screenshots below are **unedited captures from a real Realme C2 (2 GB RAM, A
 
 ## 📊 Why Perch vs Typical 3D Companions
 
-| Metric | Typical Unity / Godot Pet | **Perch v3.7 (Pure Java + GLES 2.0)** |
+| Metric | Typical Unity / Godot Pet | **Perch v3.7.1 (Pure Java + GLES 2.0)** |
 | :--- | :---: | :---: |
 | **APK Size** | 65–140 MB | **5.4 MB** *(includes 2 full 3D models + 12 typing + 16 top-bar frames!)* |
 | **Memory (PSS)** | 220–500 MB | **~23–53 MB** |
@@ -107,8 +107,8 @@ All screenshots below are **unedited captures from a real Realme C2 (2 GB RAM, A
 ## 🚀 Quick Start
 
 ### Option 1 — Install the Release APK (Fastest)
-1. Download `Perch-3.7.apk` from [**Releases**](https://github.com/Nikhil-Vzo/perch/releases/latest).
-2. Install via `adb install -r Perch-3.7.apk` (or tap the APK on your phone, Android 9+).
+1. Download `Perch-3.7.1.apk` from [**Releases**](https://github.com/Nikhil-Vzo/perch/releases/latest).
+2. Install via `adb install -r Perch-3.7.1.apk` (or tap the APK on your phone, Android 9+).
 3. Open **Perch** → grant **Display over other apps** → tap **Set Home Wallpaper** → pick **Perch Seamless Home**.
 4. *(Optional)* Grant **Usage Access** for app-aware reactions, **Notification Access** for sender-name greetings, or **Typing Access** for instant keystroke-synced hand taps.
 

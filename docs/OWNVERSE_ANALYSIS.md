@@ -36,3 +36,9 @@ Inspected live on 2026-12-24 with `shared/companion.vrm` (`VRM1_Constraint_Twist
 2. **Add `ih` and `ou` morphs** -> full **5-vowel lip-sync (`aa`, `ih`, `ou`, `ee`, `oh`)**.
 3. **Switch `PerchGlRig.java` to exact Quaternion poses (`[x,y,z,w]`)** for `Double Peace`, `Standing`, `A-Shape`, `T-Shape`, etc., plus support **`.p3a` keyframed quaternion animation clips** (SLERP playback) so user-supplied Mixamo `.fbx` / Shapeweld `.vrma` clips drop straight in!
 4. Keep **all** Perch 3.3 features (clean Home swipes, horizontal-locked 3D Home rotate, pre-app drawer `0%` pause, Lockscreen swipe-up fix, Hermes 2.6, WhatsApp/Telegram/typing/threat awareness).
+
+## Live Adoption Status (Updated Perch 3.7.1 — 2026-12-25)
+- **`P3D2` 56-bone rig & 5-vowel lip-sync:** Shipped in Perch 3.4 (all 30 individual finger phalanges, `aa/ih/ou/ee/oh`).
+- **`Double_Peace.json`:** Shipped in Perch 3.4, stance refined in 3.5.
+- **Parent-space `preRot[]` walk/dance arms & elbow hinges:** Shipped in Perch 3.7 (`preRotQ * curBodyQ * frameRotQ` — OpenCode + Gemini polish).
+- **`Standing.json` & `A-shape.json`:** Converted to VRM 1.0 (`negXZ`) and shipped in **Perch 3.7.1** (`applyStandingExact()` with all 30 finger phalanges, positive backward knee bend, and cardigan waist clearance; `A-shape` updated to `±0.88 rad` arms & `±0.085 rad` shoulders).
