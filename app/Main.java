@@ -516,7 +516,7 @@ public class Main extends Activity {
   toggle("lockInteractive", "Interactive 3D lockscreen (drag to spin)", true);
   toggle("lockBubble", "Greeting bubble on lockscreen", true);
   toggle("homeTopBand", "Ambient top band on Home (fills notch area)", true);
-  label("Pose & Animation Studio (3.9)", 20);
+  label("Pose & Animation Studio (3.9.1)", 20);
   picker("character", "3D Character", CHARACTERS, CHARACTERS[0]);
   picker("homePose", "Home & Lock position / dance", HOME_POSES, "Auto");
   picker("animCharging", "Animation while charging", EVENT_POSES, "Happy");
@@ -1633,12 +1633,13 @@ public class Main extends Activity {
    stripBg = new StripBgView();
    stripGl = new StripGlView(this);
    panel = new Panel();
+   // Layer order: sky -> speech bubble/HUD -> LIVE 3D bust ON TOP so raised hands float OVER the bubble edge!
    FrameLayout.LayoutParams fullLp = new FrameLayout.LayoutParams(
     FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
-   FrameLayout.LayoutParams glLp = new FrameLayout.LayoutParams(280, 198, Gravity.TOP | Gravity.LEFT);
+   FrameLayout.LayoutParams glLp = new FrameLayout.LayoutParams(380, 198, Gravity.TOP | Gravity.LEFT);
    stripRoot.addView(stripBg, fullLp);
-   stripRoot.addView(stripGl, glLp);
    stripRoot.addView(panel, fullLp);
+   stripRoot.addView(stripGl, glLp);
    try (InputStream s = getAssets().open("reactions.json")) { lines = new JSONObject(new Scanner(s, "UTF-8").useDelimiter("\\A").next()); }
    catch (Exception e) { android.util.Log.e("Perch", "Caption bank unavailable", e); lines = new JSONObject(); }
 
@@ -2241,8 +2242,8 @@ public class Main extends Activity {
     if (curText.isEmpty()) return;
 
     // Cute frosted-white speech bubble pill with pointer tail aiming straight at her cheek!
-    float areaL = onLeft ? 268f : 18f;
-    float areaR = onLeft ? (w - 18f) : (w - 268f);
+    float areaL = onLeft ? 284f : 18f;
+    float areaR = onLeft ? (w - 18f) : (w - 284f);
     float maxBubW = areaR - areaL;
     float padX = 26f;
     ink.setTypeface(Typeface.DEFAULT_BOLD);
@@ -2407,6 +2408,10 @@ public class Main extends Activity {
    final PerchGlScene scene;
    volatile boolean active = false;
    long boostUntilMs = 0L;
+   long nextAutoGestureMs = 0L;
+   long autoGestureUntilMs = 0L;
+   int autoGestureIdx = 0;
+   final String[] AUTO_GESTURES = { "wave", "peace", "think", "wink", "doublepeace" };
    String lastChar = "";
    String lastMappedPose = "";
 
@@ -2417,7 +2422,7 @@ public class Main extends Activity {
     scene = new PerchGlScene(ctx);
     scene.setStripBustMode(true);
     scene.setDrawBackdrop(false);
-    scene.setEnergy(0.72f);
+    scene.setEnergy(0.78f);
     lastChar = activeCharacterId(Stage.this);
     scene.setCharacter(lastChar);
     gl = new GlHost("PerchStripGL", android.os.Process.THREAD_PRIORITY_DISPLAY, true, this);
@@ -2426,36 +2431,56 @@ public class Main extends Activity {
 
    void syncState(String charId, String rawPose, String msg, boolean mirrorX, boolean lipSyncOn,
                   boolean textChanged, boolean poseChanged) {
+    long nowUp = SystemClock.uptimeMillis();
     if (!charId.equals(lastChar)) {
      lastChar = charId;
      scene.setCharacter(charId);
-     boostUntilMs = SystemClock.uptimeMillis() + 1800L;
+     boostUntilMs = nowUp + 1800L;
     }
     scene.setStripMirrorX(mirrorX);
     scene.setLipSyncEnabled(lipSyncOn);
     String mapped = mapStripPose(rawPose);
+
+    // Frequent playful 3D hand gestures on greetings, new captions, and calm active idle!
+    boolean isCalmIdle = "idle".equals(mapped);
+    boolean isNap = "nap".equals(mapped);
+    if (textChanged && msg != null && !msg.isEmpty() && !isNap && isCalmIdle) {
+     mapped = AUTO_GESTURES[autoGestureIdx++ % AUTO_GESTURES.length];
+     autoGestureUntilMs = nowUp + 3200L;
+     nextAutoGestureMs = nowUp + 6800L;
+    } else if (isCalmIdle && !isNap) {
+     if (nextAutoGestureMs == 0L) nextAutoGestureMs = nowUp + 2200L;
+     if (nowUp >= nextAutoGestureMs) {
+      mapped = AUTO_GESTURES[autoGestureIdx++ % AUTO_GESTURES.length];
+      autoGestureUntilMs = nowUp + 3100L;
+      nextAutoGestureMs = nowUp + 6500L;
+     } else if (nowUp < autoGestureUntilMs && !"idle".equals(lastMappedPose)) {
+      mapped = lastMappedPose; // hold active playful gesture smoothly!
+     }
+    }
+
     if (mapped != null && !mapped.equals(lastMappedPose)) {
      lastMappedPose = mapped;
      scene.setPose(mapped);
-     boostUntilMs = SystemClock.uptimeMillis() + 1600L;
+     boostUntilMs = nowUp + 1800L;
     }
-    if (textChanged && msg != null && !msg.isEmpty() && lipSyncOn && !"nap".equals(lastMappedPose)) {
+    if (textChanged && msg != null && !msg.isEmpty() && lipSyncOn && !isNap) {
      scene.speak(msg);
-     boostUntilMs = SystemClock.uptimeMillis() + Math.min(4200L, 1200L + msg.length() * 68L);
+     boostUntilMs = nowUp + Math.min(4200L, 1200L + msg.length() * 68L);
     }
-    // 60 fps during active speech / expression glides, calm 30 fps otherwise!
-    boolean boost = SystemClock.uptimeMillis() < boostUntilMs || scene.isSpeaking();
+    // 60 fps during active speech / raised-hand gesture glides, calm 30 fps otherwise!
+    boolean boost = nowUp < boostUntilMs || scene.isSpeaking();
     gl.setMinFrameIntervalNs(boost ? 0L : 31_000_000L);
    }
 
-   // Ignore "blink" (let PerchGlRig's organic double-blink run uninterrupted!) and keep bust framing clean!
+   // Ignore "blink" (let PerchGlRig's organic double-blink run uninterrupted!) and show expressive 3D hand gestures!
    private String mapStripPose(String raw) {
     if (raw == null || raw.isEmpty()) return "idle";
     String r = raw.toLowerCase(Locale.US);
     if (r.equals("blink")) return null;
-    if (r.equals("happy") || r.equals("cheer") || r.equals("excited") || r.equals("laugh") || r.equals("proud")
-      || r.equals("wave") || r.equals("wave2") || r.equals("dance") || r.equals("doublepeace") || r.equals("peace")
-      || r.equals("rumba") || r.equals("hiphop") || r.equals("fly")) return "idle"; // warm smile + head motion, zero wild arm clipping!
+    if (r.equals("happy") || r.equals("cheer") || r.equals("excited") || r.equals("laugh") || r.equals("proud")) return "wave";
+    if (r.equals("wave") || r.equals("wave2") || r.equals("dance") || r.equals("rumba") || r.equals("hiphop")) return "wave";
+    if (r.equals("doublepeace") || r.equals("peace")) return r;
     if (r.equals("think") || r.equals("confused") || r.equals("squint") || r.equals("point")
       || r.equals("sideeye") || r.equals("lookleft") || r.equals("lookdown") || r.equals("peek")) return r;
     if (r.equals("nap") || r.equals("doze") || r.equals("yawn")) return "nap";

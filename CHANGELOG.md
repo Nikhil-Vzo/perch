@@ -1,5 +1,10 @@
 # Changelog
 
+## v3.9.1 (2026-12-25) — Matched 3D Top-Bar Scale, Hands Above Bubble & Playful Gestures
+- **Matched `AvatarSample A` top-bar scale to `Default`:** Zoomed `AvatarSample A` (`camZ = 0.92 m`, `tgtY = hy + 0.036 m`) to match `Default (Cream Tee)` (`1.08 m`, `0.048 m`) crown-to-shoulder height inside the `200 px` strip.
+- **Widened `StripGlView` (`380×198 px`) & moved above speech bubble:** Horizontal camera target shift pins head at `x ≈ 128 px` with `~250 px` unclipped room so raised 3D hands (`wave`, `peace`, `think`, `wink`, `doublepeace`) float **over** the speech bubble edge/tail without clipping.
+- **Frequent playful 3D auto-gestures:** Cycles smoothly through `wave`, `peace`, `think`, `wink`, and `doublepeace` on new captions and active idle (never during `nap`).
+
 ## v3.9 (2026-12-25) — Real Live 3D Top Bar (`4.79 MB` APK)
 - **Replaced 2D PNG swaps with a real live 3D OpenGL ES 2.0 `TextureView` (`StripGlView`):** Uses a 3-layer hardware-composited `FrameLayout` (`StripBgView` sky + `StripGlView` live `PerchGlRig` + `Stage.Panel` frosted speech bubble & vector doodles) inside the exact same `y = 0..200 px` budget.
 - **Zero sudden snaps or choppy lip-sync:** Continuous NLERP pose damping (`7.5`), smooth morph blending (`9.5`), continuous 5-vowel sinusoidal lip-sync (`aa/ih/ou/ee/oh`), real 12-strand 3D hair springs, full 30-finger articulated hands, live 3/4 parallax sway, adaptive **60 fps** speech / **30 fps** idle pacing, and `0.0%` CPU pause when hidden.

@@ -549,15 +549,20 @@ public final class PerchGlScene {
         // 5. Build Model-View-Projection matrix
         float aspect = (float) viewW / (float) viewH;
         if (stripBustMode) {
-            // Real 3D peeking bust camera: tight crown-to-shoulders flush to bottom edge,
-            // cozy 3/4 turn toward speech bubble + gentle live parallax sway!
+            // Real 3D peeking bust camera:
+            //   - Per-character scale so AvatarSample A matches Default's crown height & shoulder richness!
+            //   - Horizontal target shift pins head at x~128 px inside the 380 px wide TextureView,
+            //     leaving ~250 px of unclipped room for raised waving/peace/pointing 3D hands!
+            boolean isA = CHAR_AVATAR_A.equals(activeCharacter);
             float hx = rig.getHeadWorldX();
             float hy = rig.getHeadWorldY();
             float hz = rig.getHeadWorldZ();
-            float tgtY = hy + 0.048f;
-            float camX = hx + (stripMirrorX ? -0.02f : 0.02f);
-            float camZ = hz + 1.08f;
-            Matrix.setLookAtM(viewMat, 0, camX, tgtY + 0.01f, camZ, hx, tgtY, hz, 0f, 1f, 0f);
+            float tgtY = hy + (isA ? 0.036f : 0.048f);
+            float camZ = hz + (isA ? 0.92f : 1.08f);
+            float offX = isA ? 0.128f : 0.150f;
+            float tgtX = hx + (stripMirrorX ? -offX : offX);
+            float camX = tgtX + (stripMirrorX ? -0.02f : 0.02f);
+            Matrix.setLookAtM(viewMat, 0, camX, tgtY + 0.01f, camZ, tgtX, tgtY, hz, 0f, 1f, 0f);
             float peekYawDeg = (stripMirrorX ? -11f : 11f) + (float) Math.sin(timeSec * 0.72f) * 3.8f;
             float peekRollDeg = (stripMirrorX ? -3.5f : 3.5f) + (float) Math.sin(timeSec * 0.55f + 0.9f) * 1.4f;
             float peekPitchDeg = (float) Math.sin(timeSec * 0.95f) * 1.6f;
