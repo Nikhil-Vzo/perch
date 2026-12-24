@@ -1,5 +1,8 @@
 # Changelog
 
+## v3.9.2 (2026-12-25) — Calmer Auto-Gesture Pacing
+- Tuned top-bar 3D auto-gestures (`wave`, `peace`, `think`, `wink`, `doublepeace`) from every `6.5 s` / every caption down to **~1 in 4 new captions or every `22–28 s` of active idle** (`12–16 s` initial delay, `2.4 s` hold). Explicit event/pose triggers stay instant.
+
 ## v3.9.1 (2026-12-25) — Matched 3D Top-Bar Scale, Hands Above Bubble & Playful Gestures
 - **Matched `AvatarSample A` top-bar scale to `Default`:** Zoomed `AvatarSample A` (`camZ = 0.92 m`, `tgtY = hy + 0.036 m`) to match `Default (Cream Tee)` (`1.08 m`, `0.048 m`) crown-to-shoulder height inside the `200 px` strip.
 - **Widened `StripGlView` (`380×198 px`) & moved above speech bubble:** Horizontal camera target shift pins head at `x ≈ 128 px` with `~250 px` unclipped room so raised 3D hands (`wave`, `peace`, `think`, `wink`, `doublepeace`) float **over** the speech bubble edge/tail without clipping.

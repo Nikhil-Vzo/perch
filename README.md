@@ -112,7 +112,7 @@ All screenshots below are **unedited captures from a real Realme C2 (2 GB RAM, A
 
 ## 📊 Why Perch vs Typical 3D Companions
 
-| Metric | Typical Unity / Godot Pet | **Perch v3.9.1 (Pure Java + GLES 2.0)** |
+| Metric | Typical Unity / Godot Pet | **Perch v3.9.2 (Pure Java + GLES 2.0)** |
 | :--- | :---: | :---: |
 | **APK Size** | 65–140 MB | **4.8 MB** *(includes 2 full 3D models + live 3D top bar + 12 typing frames!)* |
 | **Memory (PSS)** | 220–500 MB | **~23–53 MB** |
@@ -126,8 +126,8 @@ All screenshots below are **unedited captures from a real Realme C2 (2 GB RAM, A
 ## 🚀 Quick Start
 
 ### Option 1 — Install the Release APK (Fastest)
-1. Download `Perch-3.9.1.apk` from [**Releases**](https://github.com/Nikhil-Vzo/perch/releases/latest).
-2. Install via `adb install -r Perch-3.9.1.apk` (or tap the APK on your phone, Android 9+).
+1. Download `Perch-3.9.2.apk` from [**Releases**](https://github.com/Nikhil-Vzo/perch/releases/latest).
+2. Install via `adb install -r Perch-3.9.2.apk` (or tap the APK on your phone, Android 9+).
 3. Open **Perch** → grant **Display over other apps** → tap **Set Home Wallpaper** → pick **Perch Seamless Home**.
 4. *(Optional)* Grant **Usage Access** for app-aware reactions, **Notification Access** for sender-name greetings, or **Typing Access** for instant keystroke-synced hand taps.
 
