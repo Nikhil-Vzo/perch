@@ -516,7 +516,7 @@ public class Main extends Activity {
   toggle("lockInteractive", "Interactive 3D lockscreen (drag to spin)", true);
   toggle("lockBubble", "Greeting bubble on lockscreen", true);
   toggle("homeTopBand", "Ambient top band on Home (fills notch area)", true);
-  label("Pose & Animation Studio (3.6)", 20);
+  label("Pose & Animation Studio (3.7)", 20);
   picker("character", "3D Character", CHARACTERS, CHARACTERS[0]);
   picker("homePose", "Home & Lock position / dance", HOME_POSES, "Auto");
   picker("animCharging", "Animation while charging", EVENT_POSES, "Happy");
@@ -2066,9 +2066,101 @@ public class Main extends Activity {
      tried.remove(k);
     }
    }
+   // Fluid 30 fps anime bust animator (Perch 3.7): matches active character (companion / avatar_a),
+   // half-blink smooth transitions, caption-synced lip-sync, breathing squash/stretch, head sway, 0% CPU when hidden!
+   private final String[] STRIP_SUFFIXES = { "idle", "half", "blink", "happy", "talk_aa", "talk_oh", "curious", "sleepy" };
+   private final Bitmap[] stripFrames = new Bitmap[STRIP_SUFFIXES.length];
+   private String stripLoadedChar = "";
+   private String stripLastText = "";
+   private long stripSpeakUntilMs = 0L;
+   private long stripSpeakStartMs = 0L;
+   private long stripAnimEpoch = SystemClock.uptimeMillis();
+   private long stripNextBlinkAt = 0L;
+   private long stripBlinkStartAt = -1L;
+   private boolean stripDoubleBlink = false;
+   private long stripBounceAt = 0L;
+   private String stripLastPose = "";
+
+   private void ensureStripFrames(String charId) {
+    String norm = PerchGlScene.CHAR_AVATAR_A.equals(charId) ? PerchGlScene.CHAR_AVATAR_A : PerchGlScene.CHAR_COMPANION;
+    if (norm.equals(stripLoadedChar)) return;
+    stripLoadedChar = norm;
+    for (int i = 0; i < STRIP_SUFFIXES.length; i++) {
+     Bitmap old = stripFrames[i];
+     stripFrames[i] = null;
+     if (old != null && !old.isRecycled()) old.recycle();
+     try (InputStream is = getAssets().open("strip_" + norm + "_" + STRIP_SUFFIXES[i] + ".png")) {
+      stripFrames[i] = BitmapFactory.decodeStream(is);
+     } catch (IOException ignored) {}
+    }
+   }
+
+   private int pickFluidStripFrame(long upMs) {
+    // 1. Detect new caption -> trigger natural lip-sync talking!
+    String curText = text == null ? "" : text;
+    if (!curText.equals(stripLastText)) {
+     stripLastText = curText;
+     stripBounceAt = upMs;
+     if (!curText.isEmpty() && p.getBoolean("lipSync", true) && !pose.equals("nap") && !pose.equals("doze")) {
+      long dur = Math.min(3600L, Math.max(950L, curText.length() * 68L));
+      stripSpeakStartMs = upMs;
+      stripSpeakUntilMs = upMs + dur;
+     }
+    }
+    if (!pose.equals(stripLastPose)) {
+     stripLastPose = pose;
+     stripBounceAt = upMs;
+    }
+
+    // 2. Priority states: nap/sleepy -> talking lip-sync -> blink (half->full->half) -> mood!
+    if (pose.equals("nap") || pose.equals("doze") || pose.equals("yawn")) return 7; // sleepy
+    if (upMs < stripSpeakUntilMs && p.getBoolean("lipSync", true)) {
+     long el = upMs - stripSpeakStartMs;
+     int cyc = (int) ((el / 115L) % 4L);
+     if (cyc == 0) return 4; // talk_aa
+     if (cyc == 1) return 5; // talk_oh
+     if (cyc == 2) return 4; // talk_aa
+     return 0;               // brief consonant close
+    }
+
+    // Smooth natural anime double-blink (idle -> half -> blink -> half -> idle)
+    if (stripNextBlinkAt == 0L) stripNextBlinkAt = upMs + 2400L;
+    if (stripBlinkStartAt < 0L && upMs >= stripNextBlinkAt) {
+     stripBlinkStartAt = upMs;
+     stripDoubleBlink = (upMs % 5L) == 0L;
+     stripNextBlinkAt = upMs + 2800L + (upMs % 2400L);
+    }
+    if (stripBlinkStartAt >= 0L) {
+     long age = upMs - stripBlinkStartAt;
+     long dur = stripDoubleBlink ? 360L : 175L;
+     if (age < dur) {
+      long local = age > 180L ? (age - 180L) : age;
+      if (local < 45L) return 1;      // half
+      if (local < 115L) return 2;     // closed
+      if (local < 165L) return 1;     // half
+      return 0;
+     }
+     stripBlinkStartAt = -1L;
+    }
+
+    // Map live poses to matching fluid bust expression
+    if (pose.equals("happy") || pose.equals("wave") || pose.equals("wave2") || pose.equals("cheer")
+      || pose.equals("excited") || pose.equals("laugh") || pose.equals("proud") || pose.equals("dance")
+      || pose.equals("doublepeace") || pose.equals("peace") || pose.equals("fly")) return 3; // happy
+    if (pose.equals("think") || pose.equals("confused") || pose.equals("squint") || pose.equals("point")
+      || pose.equals("sideeye") || pose.equals("lookleft") || pose.equals("lookdown") || pose.equals("peek")) return 6; // curious
+    if (pose.equals("blink")) return 2;
+    return 0; // idle
+   }
+
    void release() {
     for (Bitmap b : pics.values()) if (b != null && !b.isRecycled()) b.recycle();
     pics.clear(); tried.clear();
+    for (int i = 0; i < stripFrames.length; i++) {
+     if (stripFrames[i] != null && !stripFrames[i].isRecycled()) stripFrames[i].recycle();
+     stripFrames[i] = null;
+    }
+    stripLoadedChar = "";
    }
    protected void onDraw(Canvas c) {
     if (panelHiddenForHome) return;
@@ -2153,21 +2245,51 @@ public class Main extends Activity {
     float settleT = liveFlyOverlayActive ? Rules.easeOutBack(Rules.clamp((stripAlpha - 0.1f) / 0.9f, 0f, 1f)) : 1f;
     float slideY = (1f - settleT) * 10f;
 
+    // Fluid 30 fps live anime bust animation (matches active character: Default or AvatarSample A!)
+    long upMs = SystemClock.uptimeMillis();
+    ensureStripFrames(activeCharacterId(Stage.this));
+    int sIdx = pickFluidStripFrame(upMs);
+    Bitmap liveBm = (sIdx >= 0 && sIdx < stripFrames.length) ? stripFrames[sIdx] : null;
+    if (liveBm == null) liveBm = stripFrames[0];
+
+    float tSec = (upMs - stripAnimEpoch) * 0.001f;
+    boolean talking = upMs < stripSpeakUntilMs && p.getBoolean("lipSync", true);
+    float breathRate = nap ? 1.35f : (talking ? 4.8f : 2.15f);
+    float breath = (float) Math.sin(tSec * breathRate);
+    float swayDeg = (float) Math.sin(tSec * (talking ? 3.2f : 1.05f)) * (nap ? 1.2f : (talking ? 3.4f : 2.2f));
+    float bobY = breath * (talking ? 2.6f : 1.8f);
+    float bounceAge = (upMs - stripBounceAt) * 0.001f;
+    float bounce = (bounceAge >= 0f && bounceAge < 0.36f)
+     ? (float) (Math.sin(bounceAge / 0.36f * Math.PI) * Math.exp(-bounceAge * 4.5f) * 6.5f) : 0f;
+    float squashX = 1f - breath * 0.014f + bounce * 0.006f;
+    float squashY = 1f + breath * 0.018f - bounce * 0.005f;
+
+    // Breathing lavender aura ring (subtle organic glow!)
+    float auraR = size * (0.465f + breath * 0.012f);
     ink.setColor(haloColor);
-    c.drawCircle(slot.cx, slot.cy + slideY, size * 0.47f, ink);
+    c.drawCircle(slot.cx, slot.cy + slideY, auraR, ink);
+    // Clip cleanly inside the avatar circle so bust floats seamlessly inside its frame!
     c.save();
-    c.translate(slot.cx, slot.cy + slideY);
-    float sc = 0.88f + 0.12f * settleT;
-    c.scale(sc, sc);
-    if (nap) { c.translate(0, size * 0.24f); c.rotate(-90); }
-    long elapsed = nowMs - started;
-    boolean moving = pose.equals("wave") && elapsed < 1800;
-    String frame = moving && (elapsed / 225) % 2 == 1 ? "wave2" : pose;
-    if (moving) postInvalidateDelayed(225);
-    dest.set(-size * 0.5f, -size * 0.5f, size * 0.5f, size * 0.5f);
-    Bitmap pic = pic(frame); if (pic == null) pic = pic("idle");
-    if (pic != null) { ink.setColor(0xffffffff); c.drawBitmap(pic, null, dest, ink); }
+    sparklePath.reset();
+    sparklePath.addCircle(slot.cx, slot.cy + slideY, size * 0.455f, Path.Direction.CW);
+    c.clipPath(sparklePath);
+    c.translate(slot.cx, slot.cy + slideY + size * 0.48f - bobY - bounce);
+    c.rotate(nap ? (-14f + swayDeg * 0.4f) : swayDeg);
+    c.scale((0.88f + 0.12f * settleT) * squashX, (0.88f + 0.12f * settleT) * squashY);
+    dest.set(-size * 0.50f, -size * 0.96f, size * 0.50f, size * 0.04f);
+    if (liveBm != null) {
+     ink.setColor(0xffffffff);
+     c.drawBitmap(liveBm, null, dest, ink);
+    } else {
+     Bitmap fallback = pic(pose); if (fallback == null) fallback = pic("idle");
+     if (fallback != null) { ink.setColor(0xffffffff); c.drawBitmap(fallback, null, dest, ink); }
+    }
     c.restore();
+
+    // Schedule silky 33 ms (~30 fps) animation while visible; pauses completely at 0.0% CPU when hidden!
+    if (!panelHiddenForHome && stripAlpha > 0.02f) {
+     postInvalidateDelayed(33L);
+    }
 
     if (nap) {
      ink.setColor(dark ? 0xffd8ccf0 : 0xff624977); ink.setTextSize(22); ink.setTextAlign(Paint.Align.LEFT);
@@ -2529,16 +2651,17 @@ public class Main extends Activity {
     homeFlight.step(dtSec);
     if (wasFlying && !homeFlight.active) {
      returnLandedAtMs = t;
+     if (scene != null) scene.triggerLanding();
      final Rules.PerchState settledState;
      synchronized (SM_LOCK) { settledState = stateMachine.onFlightSettled(); }
      Stage st = stageInstance;
      if (st != null) st.handler.post(() -> st.applyPanelVisibilityForState(settledState));
     }
 
-    boolean wavingLand = !locked && returnLandedAtMs > 0L && (t - returnLandedAtMs) < 1600L;
+    boolean wavingLand = !locked && returnLandedAtMs > 0L && (t - returnLandedAtMs) < 1100L;
     String poseUse;
     if (homeFlight.active && !homeFlight.toStrip) poseUse = "fly";
-    else if (wavingLand) poseUse = "wave";
+    else if (wavingLand && !hasPinnedHomePose()) poseUse = "wave";
     else poseUse = livePoseFor(HomeWall.this, livePlugged, false, false);
 
     String msg;
@@ -2636,7 +2759,11 @@ public class Main extends Activity {
     hudQuad.put(q).position(0);
    }
 
-   private void drawHudIfReady(long ms, String label, int clockCol, int labelCol, float alpha) {
+   boolean hasPinnedHomePose() {
+   String id = poseId(prefs(HomeWall.this).getString("homePose", "Auto"));
+   return !id.isEmpty();
+  }
+  private void drawHudIfReady(long ms, String label, int clockCol, int labelCol, float alpha) {
     if (hudProg == 0 || hudTexId == 0 || hudQuad == null || hudBmp == null || alpha <= 0.01f) return;
     boolean bandMode = prefs(HomeWall.this).getBoolean("homeTopBand", true);
     int bat = liveBattery;

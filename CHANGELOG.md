@@ -1,5 +1,11 @@
 # Changelog
 
+## v3.7 (2026-12-25) — Natural Walk Arms, Landing Settle & Fluid Top Bar
+- **Natural parent-space arm & elbow kinematics:** Added `preRot[]` / `addPreRot()` in `PerchGlRig.java` so FK composes `preRotQ * curBodyQ * frameRotQ` — fixing local-vs-parent axis twisting across `walk`, `idle`, `fly`, `dance`, `rumba`, and `hiphop`, with lateral elbow hinge bends, counter-wrist lag, and zero-GC unrolled `setHandCurl()`. Tuned `walk` shoulder drop (`±1.36 rad`), balanced stride swing (`0.28 rad` matching legs), and soft elbow bend (`0.20 + 0.42`).
+- **Post-landing cushion & pose-change follow-through:** Added `landSettle` / `triggerLanding()` critically-damped knee-dip, hip drop, and arm cushion on Home settle plus subtle hair/hem whip impulse on pose switches.
+- **Fluid 30 fps dual-character top bar (`PerchStrip`):** Added `render-strip.mjs` and 16 `240×240` cel-shaded bust frames (`8` per character: `idle`, `half`, `blink`, `happy`, `talk_aa`, `talk_oh`, `curious`, `sleepy`). `Stage.Panel` dynamically matches the active character, animates smooth double-blinks, caption-synced lip-sync, breathing bob/squash-stretch, head sway, and lavender aura pulse, and pauses cleanly at `0.0%` CPU when hidden.
+- **Verified live on `RMX1941`:** `18,089` offline checks passed, `~52.8 MB` steady-state PSS, `0` crashes / `0` GL errors.
+
 ## v3.6.1 (2026-12-24) — Editorial Home Header & Clean Nav Shelf
 - **Minimalist Home top band (`homeTopBand`):** Fills the top overscan/notch band (`y = 0..200 px`) with borderless editorial typography — thin `sans-serif-light` clock + `AM/PM`, tracked uppercase date, **custom vector battery glyph** (zero emoji), and quiet status dot + uppercase mode label.
 - **Readable status bar & frosted nav shelf:** Soft rose-mauve status-bar veil (`y = 0.126..0.168`) keeps white system icons crisp; soft frosted bottom navigation shelf (`y = 0.930..1.000`) frames the real Android nav buttons cleanly apart from Perch (`0.86, 0.57`).

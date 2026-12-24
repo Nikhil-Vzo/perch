@@ -82,7 +82,8 @@ final class PerchGlRig {
     // Pre-allocated scratch arrays for zero-GC animation math
     private final float[] curRot;     // bodyBoneCount * 3 (Euler XYZ radians, used for procedural poses)
     private final float[] tgtRot;     // bodyBoneCount * 3
-    private final float[] frameRot;   // bodyBoneCount * 3
+    private final float[] frameRot;   // bodyBoneCount * 3 (bone-local additive Euler delta)
+    private final float[] preRot;     // bodyBoneCount * 3 (parent-space additive Euler delta, applied before base pose!)
     private final float[] tgtBodyQ;   // bodyBoneCount * 4 (direct unit-quaternion poses like Double Peace!)
     private final float[] curBodyQ;   // bodyBoneCount * 4 (blended local body quaternions!)
     private boolean useQuatBodyPose = false;
@@ -90,6 +91,7 @@ final class PerchGlRig {
     private final float[] bodyQuat;   // bodyBoneCount * 4 (world x,y,z,w)
     private final float[] bodyWorld;  // bodyBoneCount * 3 (world pivot x,y,z)
     private final float[] bodyTmpQ = new float[4];
+    private final float[] bodyPreQ = new float[4];
 
     // All 30 individual finger phalanges (16 bones per hand: 0=Hand root, 1..15=Thumb/Index/Middle/Ring/Little)
     private final float[] lHandCurQ, lHandTgtQ, lHandWorldQ, lHandWorldPos;
@@ -122,6 +124,7 @@ final class PerchGlRig {
     private float blinkPhase = -1f;
     private boolean blinkDouble = false;
     private float tapBounce = 0f;
+    private float landSettle = 0f;
     private float impulseX = 0f, impulseY = 0f;
     private float gazeX = 0f, gazeY = 0f, gazeStrength = 0f;
     private float energyMult = 1.0f;
@@ -347,6 +350,7 @@ final class PerchGlRig {
         curRot = new float[bCnt * 3];
         tgtRot = new float[bCnt * 3];
         frameRot = new float[bCnt * 3];
+        preRot = new float[bCnt * 3];
         tgtBodyQ = new float[bCnt * 4];
         curBodyQ = new float[bCnt * 4];
         for (int i = 0; i < bCnt; i++) { tgtBodyQ[i * 4 + 3] = 1f; curBodyQ[i * 4 + 3] = 1f; }
@@ -394,6 +398,13 @@ final class PerchGlRig {
         impulseY += 0.55f;
         impulseX += (nextRand() - 0.5f) * 0.45f;
         triggerBlink();
+    }
+
+    /** Critically-damped landing cushion & hair follow-through after flyHome settles! */
+    void triggerLanding() {
+        landSettle = 1.0f;
+        impulseY -= 0.95f;
+        impulseX += (nextRand() - 0.5f) * 0.35f;
     }
 
     void triggerBlink() {
@@ -444,14 +455,19 @@ final class PerchGlRig {
         eulerXYZToQuatAt(thumbCurl * 0.28f, -sgn * thumbCurl * 0.55f, sgn * thumbCurl * 0.18f, dst, 1 * 4);
         eulerXYZToQuatAt(thumbCurl * 0.22f, -sgn * thumbCurl * 0.35f, sgn * thumbCurl * 0.15f, dst, 2 * 4);
         eulerXYZToQuatAt(thumbCurl * 0.18f, 0f, sgn * thumbCurl * 0.28f, dst, 3 * 4);
-        float[] curls = { idxCurl, midCurl, ringCurl, litCurl };
-        for (int f = 0; f < 4; f++) {
-            float c = curls[f];
-            int base = 4 + f * 3;
-            eulerXYZToQuatAt(0f, 0f, sgn * c * 0.72f, dst, (base) * 4);
-            eulerXYZToQuatAt(0f, 0f, sgn * c * 0.95f, dst, (base + 1) * 4);
-            eulerXYZToQuatAt(0f, 0f, sgn * c * 0.65f, dst, (base + 2) * 4);
-        }
+        // Cascade index -> middle -> ring -> little with zero heap allocations (hot path for walk/typing).
+        eulerXYZToQuatAt(0f, 0f, sgn * idxCurl * 0.72f, dst, 4 * 4);
+        eulerXYZToQuatAt(0f, 0f, sgn * idxCurl * 0.95f, dst, 5 * 4);
+        eulerXYZToQuatAt(0f, 0f, sgn * idxCurl * 0.65f, dst, 6 * 4);
+        eulerXYZToQuatAt(0f, 0f, sgn * midCurl * 0.72f, dst, 7 * 4);
+        eulerXYZToQuatAt(0f, 0f, sgn * midCurl * 0.95f, dst, 8 * 4);
+        eulerXYZToQuatAt(0f, 0f, sgn * midCurl * 0.65f, dst, 9 * 4);
+        eulerXYZToQuatAt(0f, 0f, sgn * ringCurl * 0.72f, dst, 10 * 4);
+        eulerXYZToQuatAt(0f, 0f, sgn * ringCurl * 0.95f, dst, 11 * 4);
+        eulerXYZToQuatAt(0f, 0f, sgn * ringCurl * 0.65f, dst, 12 * 4);
+        eulerXYZToQuatAt(0f, 0f, sgn * litCurl * 0.72f, dst, 13 * 4);
+        eulerXYZToQuatAt(0f, 0f, sgn * litCurl * 0.95f, dst, 14 * 4);
+        eulerXYZToQuatAt(0f, 0f, sgn * litCurl * 0.65f, dst, 15 * 4);
     }
 
     private void setHandNaturalRelaxed(boolean left) {
@@ -540,7 +556,13 @@ final class PerchGlRig {
     /** Accepts core poses, OWNverse Double Peace, dances, and all 41 Hermes strip poses. */
     void setPose(String rawPose) {
         String p = rawPose == null ? "idle" : rawPose.toLowerCase(Locale.US);
+        boolean changed = !p.equals(curPose);
         curPose = p;
+        if (changed && !firstUpdate) {
+            // Subtle organic hair/hem momentum whip when transitioning poses!
+            impulseY += 0.22f;
+            impulseX += (nextRand() - 0.5f) * 0.30f;
+        }
         useQuatBodyPose = false;
         for (int i = 0; i < tgtRot.length; i++) tgtRot[i] = 0f;
         for (int i = 0; i < tgtMorph.length; i++) tgtMorph[i] = 0f;
@@ -674,9 +696,18 @@ final class PerchGlRig {
             else setMorphTarget(M_RELAXED, 0.25f);
         } else if (p.equals("walk")) {
             setMorphTarget(M_HAPPY, 0.35f);
+            setMorphTarget(M_RELAXED, 0.20f);
             setB(B_SPINE, 0.04f, 0f, 0f);
-            setB(B_L_UPPER_ARM, 0f, 0f, -1.24f);
-            setB(B_R_UPPER_ARM, 0f, 0f, 1.24f);
+            setB(B_CHEST, 0.015f, 0f, 0f);
+            setB(B_HEAD, -0.035f, 0.02f, -0.02f);
+            setB(B_L_SHOULDER, 0f, 0f, -0.05f);
+            setB(B_L_UPPER_ARM, 0.03f, 0.05f, -1.36f);
+            setB(B_L_LOWER_ARM, 0f, 0f, 0f);
+            setB(B_L_HAND, 0.04f, 0.06f, -0.04f);
+            setB(B_R_SHOULDER, 0f, 0f, 0.05f);
+            setB(B_R_UPPER_ARM, 0.03f, -0.05f, 1.36f);
+            setB(B_R_LOWER_ARM, 0f, 0f, 0f);
+            setB(B_R_HAND, 0.04f, -0.06f, 0.04f);
             setHandNaturalRelaxed(true); setHandNaturalRelaxed(false);
         } else if (p.equals("typing")) {
             setMorphTarget(M_HAPPY, 0.32f);
@@ -695,19 +726,23 @@ final class PerchGlRig {
         } else if (p.equals("rumba")) {
             setMorphTarget(M_HAPPY, 0.65f);
             setMorphTarget(M_RELAXED, 0.35f);
-            setB(B_L_UPPER_ARM, -0.25f, 0.12f, -0.92f);
-            setB(B_L_LOWER_ARM, -0.55f, 0.20f, 0.55f);
-            setB(B_R_UPPER_ARM, -0.25f, -0.12f, 0.92f);
-            setB(B_R_LOWER_ARM, -0.55f, -0.20f, -0.55f);
+            setB(B_L_UPPER_ARM, -0.22f, 0.10f, -1.08f);
+            setB(B_L_LOWER_ARM, -0.42f, -0.08f, 0.92f);
+            setB(B_L_HAND, 0.05f, 0.10f, -0.08f);
+            setB(B_R_UPPER_ARM, -0.22f, -0.10f, 1.08f);
+            setB(B_R_LOWER_ARM, -0.42f, 0.08f, -0.92f);
+            setB(B_R_HAND, 0.05f, -0.10f, 0.08f);
             setHandCurl(true, 0.12f, 0.10f, 0.22f, 0.38f, 0.46f);
             setHandCurl(false, 0.12f, 0.10f, 0.22f, 0.38f, 0.46f);
         } else if (p.equals("hiphop")) {
             setMorphTarget(M_HAPPY, 0.85f);
             setB(B_SPINE, 0.08f, 0f, 0f);
-            setB(B_L_UPPER_ARM, -0.28f, 0.15f, -0.82f);
-            setB(B_L_LOWER_ARM, -0.72f, 0.15f, 0.72f);
-            setB(B_R_UPPER_ARM, -0.28f, -0.15f, 0.82f);
-            setB(B_R_LOWER_ARM, -0.72f, -0.15f, -0.72f);
+            setB(B_L_UPPER_ARM, -0.24f, 0.12f, -1.06f);
+            setB(B_L_LOWER_ARM, -0.62f, 0.02f, 1.04f);
+            setB(B_L_HAND, 0.06f, 0.08f, -0.06f);
+            setB(B_R_UPPER_ARM, -0.24f, -0.12f, 1.06f);
+            setB(B_R_LOWER_ARM, -0.62f, -0.02f, -1.04f);
+            setB(B_R_HAND, 0.06f, -0.08f, 0.06f);
             setHandFist(true); setHandFist(false);
         } else if (p.equals("stand") || p.equals("dance")) {
             setMorphTarget(M_RELAXED, 0.85f); setMorphTarget(M_HAPPY, 0.35f);
@@ -803,6 +838,9 @@ final class PerchGlRig {
 
         tapBounce *= (float) Math.exp(-7.0f * dt);
         if (tapBounce < 0.001f) tapBounce = 0f;
+        landSettle *= (float) Math.exp(-5.4f * dt);
+        if (landSettle < 0.001f) landSettle = 0f;
+        float landDip = (float) Math.sin(landSettle * 3.14159265f * 1.35f) * landSettle;
         float impDecay = (float) Math.exp(-5.0f * dt);
         impulseX *= impDecay; impulseY *= impDecay;
 
@@ -817,14 +855,15 @@ final class PerchGlRig {
         float tapJump = (float) Math.sin(tapBounce * 3.14159265f) * 0.035f;
 
         float hTx = hipsTx + sway * 0.011f * energy;
-        float hTy = hipsTy + breath * 0.0042f * energy + tapJump;
+        float hTy = hipsTy + breath * 0.0042f * energy + tapJump - landDip * 0.045f;
         float hTz = hipsTz + breathSlow * 0.003f * energy;
 
         // Zero additive offsets for procedural layer
         for (int i = 0; i < frameRot.length; i++) frameRot[i] = 0f;
+        for (int i = 0; i < preRot.length; i++) preRot[i] = 0f;
 
-        addRot(B_HIPS, breathSlow * 0.012f * energy, sway2 * 0.045f * energy, sway * 0.022f * energy);
-        addRot(B_SPINE, breath * 0.018f * energy - tapBounce * 0.06f, -sway2 * 0.025f * energy, -sway * 0.018f * energy);
+        addRot(B_HIPS, breathSlow * 0.012f * energy + landDip * 0.05f, sway2 * 0.045f * energy, sway * 0.022f * energy);
+        addRot(B_SPINE, breath * 0.018f * energy - tapBounce * 0.06f + landDip * 0.07f, -sway2 * 0.025f * energy, -sway * 0.018f * energy);
         addRot(B_CHEST, breath * 0.024f * energy, -sway2 * 0.02f * energy, -sway * 0.016f * energy);
         addRot(B_UPPER_CHEST, breath * 0.018f * energy, sway * 0.015f * energy, 0f);
         addRot(B_NECK, -breath * 0.012f * energy, sway2 * 0.03f * energy, sway * 0.014f * energy);
@@ -832,10 +871,19 @@ final class PerchGlRig {
         float headTiltDrift = (float) Math.sin(time * 0.48f + 1.9f) * 0.042f * energy;
         float headPitchDrift = -breath * 0.018f * energy + (float) Math.sin(time * 0.71f) * 0.022f * energy;
         addRot(B_HEAD, headPitchDrift + gazeY * 0.14f * gazeStrength, headYawDrift + gazeX * 0.22f * gazeStrength, headTiltDrift - gazeX * 0.06f * gazeStrength);
+        if (landSettle > 0.002f && !useQuatBodyPose) {
+            float k = Math.max(0f, landDip);
+            addRot(B_L_UPPER_LEG, -k * 0.16f, 0f, 0f);
+            addRot(B_L_LOWER_LEG, k * 0.30f, 0f, 0f);
+            addRot(B_R_UPPER_LEG, -k * 0.16f, 0f, 0f);
+            addRot(B_R_LOWER_LEG, k * 0.30f, 0f, 0f);
+            addPreRot(B_L_UPPER_ARM, 0f, 0f, k * 0.10f);
+            addPreRot(B_R_UPPER_ARM, 0f, 0f, -k * 0.10f);
+        }
 
         if (!useQuatBodyPose) {
-            addRot(B_L_SHOULDER, 0f, 0f, breath * 0.026f * energy);
-            addRot(B_R_SHOULDER, 0f, 0f, -breath * 0.026f * energy);
+            addPreRot(B_L_SHOULDER, 0f, 0f, breath * 0.026f * energy);
+            addPreRot(B_R_SHOULDER, 0f, 0f, -breath * 0.026f * energy);
             float armSwingL = (float) Math.sin(time * 1.18f) * 0.048f * energy;
             float armSwingR = (float) Math.sin(time * 1.18f + 2.95f) * 0.044f * energy;
             float wristL = (float) Math.sin(time * 1.18f - 0.85f) * 0.085f * energy;
@@ -849,26 +897,38 @@ final class PerchGlRig {
                 addRot(B_L_LOWER_ARM, 0f, 0.05f * waveOsc, waveOsc * 0.24f);
                 addRot(B_L_HAND, waveHand * 0.07f, 0.14f * waveHand, waveHand * 0.22f);
             } else if (!curPose.equals("peace")) {
-                addRot(B_L_UPPER_ARM, armSwingL, breath * 0.022f * energy, breath * 0.028f * energy + tapBounce * 0.16f);
-                addRot(B_L_LOWER_ARM, -Math.abs(armSwingL) * 0.5f, wristL * 0.40f, -breath * 0.03f * energy);
-                addRot(B_L_HAND, wristL * 0.45f, wristL * 0.65f, -wristL * 0.35f);
+                // Parent/rest-axis additive: hanging arms swing forward/back instead of twisting around local X!
+                addPreRot(B_L_UPPER_ARM, armSwingL, breath * 0.012f * energy, breath * 0.028f * energy + tapBounce * 0.16f);
+                addPreRot(B_L_LOWER_ARM, 0f, -(Math.abs(armSwingL) * 0.35f + breath * 0.014f * energy), 0f);
+                addPreRot(B_L_HAND, 0f, -wristL * 0.28f, 0f);
             }
-            addRot(B_R_UPPER_ARM, armSwingR, -breath * 0.022f * energy, -breath * 0.028f * energy - tapBounce * 0.12f);
-            addRot(B_R_LOWER_ARM, -Math.abs(armSwingR) * 0.5f, -wristR * 0.40f, breath * 0.03f * energy);
-            addRot(B_R_HAND, wristR * 0.45f, -wristR * 0.65f, wristR * 0.35f);
+            addPreRot(B_R_UPPER_ARM, armSwingR, -breath * 0.012f * energy, -breath * 0.028f * energy - tapBounce * 0.12f);
+            addPreRot(B_R_LOWER_ARM, 0f, Math.abs(armSwingR) * 0.35f + breath * 0.014f * energy, 0f);
+            addPreRot(B_R_HAND, 0f, wristR * 0.28f, 0f);
 
             if (curPose.equals("fly")) {
+                // Gliding wing wobble in chest/parent space: gentle up/down flap + forward/back sweep
+                // (bone-local X here is the outstretched arm axis, so local Rx would only twist the sleeve!).
                 float glide = (float) Math.sin(time * 4.2f);
-                addRot(B_L_UPPER_ARM, glide * 0.10f, 0f, glide * 0.10f);
-                addRot(B_R_UPPER_ARM, -glide * 0.10f, 0f, -glide * 0.10f);
+                addPreRot(B_L_UPPER_ARM, 0f, glide * 0.10f, glide * 0.11f);
+                addPreRot(B_R_UPPER_ARM, 0f, -glide * 0.10f, -glide * 0.11f);
+                addPreRot(B_L_LOWER_ARM, 0f, -glide * 0.10f, glide * 0.08f);
+                addPreRot(B_R_LOWER_ARM, 0f, glide * 0.10f, -glide * 0.08f);
+                addPreRot(B_L_HAND, 0f, -glide * 0.10f, glide * 0.10f);
+                addPreRot(B_R_HAND, 0f, glide * 0.10f, -glide * 0.10f);
                 addRot(B_L_LOWER_LEG, glide * 0.12f, 0f, 0f);
                 addRot(B_R_LOWER_LEG, -glide * 0.10f, 0f, 0f);
             } else if (curPose.equals("dance")) {
                 float beat = (float) Math.sin(time * 5.2f);
                 hTy += Math.abs(beat) * 0.015f;
                 addRot(B_HIPS, 0f, beat * 0.12f, beat * 0.08f);
-                addRot(B_L_UPPER_ARM, beat * 0.14f, 0f, beat * 0.16f);
-                addRot(B_R_UPPER_ARM, -beat * 0.14f, 0f, beat * 0.16f);
+                // Alternating arm wave in parent space (ry sweeps forward/back, rz raises/lowers).
+                addPreRot(B_L_UPPER_ARM, beat * 0.08f, -beat * 0.14f, beat * 0.20f);
+                addPreRot(B_R_UPPER_ARM, beat * 0.08f, beat * 0.14f, beat * 0.20f);
+                addPreRot(B_L_LOWER_ARM, 0f, -beat * 0.20f, beat * 0.16f);
+                addPreRot(B_R_LOWER_ARM, 0f, beat * 0.20f, -beat * 0.16f);
+                addPreRot(B_L_HAND, 0f, -beat * 0.14f, beat * 0.12f);
+                addPreRot(B_R_HAND, 0f, beat * 0.14f, -beat * 0.12f);
             } else if (curPose.equals("typing")) {
                 float k = time * 11.5f * (0.85f + 0.15f * energyMult);
                 float tapL = Math.max(0f, (float) Math.sin(k));
@@ -904,10 +964,24 @@ final class PerchGlRig {
                 addRot(B_R_UPPER_LEG, s * 0.28f, 0f, -0.025f);
                 addRot(B_R_LOWER_LEG, Math.max(0f, -c) * 0.42f, 0f, 0f);
                 addRot(B_R_FOOT, -Math.max(0f, -c) * 0.20f - s * 0.07f, 0f, 0f);
-                addRot(B_L_UPPER_ARM, s * 0.36f, 0f, 0.05f);
-                addRot(B_L_LOWER_ARM, -Math.max(0f, -s) * 0.34f, 0f, 0f);
-                addRot(B_R_UPPER_ARM, -s * 0.36f, 0f, -0.05f);
-                addRot(B_R_LOWER_ARM, -Math.max(0f, s) * 0.34f, 0f, 0f);
+                // True sagittal arm swing in chest/parent space (opposite the lead leg!):
+                // s>0 -> left leg forward; left arm swings back, right arm swings forward.
+                float swing = s * 0.28f * (0.86f + 0.14f * energyMult);
+                addPreRot(B_L_UPPER_ARM, swing, 0f, 0f);
+                addPreRot(B_R_UPPER_ARM, -swing, 0f, 0f);
+                // Natural elbow flexion peaks on the forward swing (hinge about carried Y -> lateral axis).
+                float bendL = 0.20f + Math.max(0f, -s) * 0.42f + Math.max(0f, -c) * 0.06f;
+                float bendR = 0.20f + Math.max(0f, s) * 0.42f + Math.max(0f, c) * 0.06f;
+                addPreRot(B_L_LOWER_ARM, 0f, -bendL, 0f);
+                addPreRot(B_R_LOWER_ARM, 0f, bendR, 0f);
+                // Subtle counter-wrist lag trailing the arm swing (relaxed, never floppy).
+                float wristLag = c * 0.14f;
+                addPreRot(B_L_HAND, 0f, -wristLag, -0.03f * s);
+                addPreRot(B_R_HAND, 0f, -wristLag, -0.03f * s);
+                // Relaxed finger cascade breathing gently with the stride (zero allocations!).
+                float curlL = 0.035f * (0.5f + 0.5f * s), curlR = 0.035f * (0.5f - 0.5f * s);
+                setHandCurl(true, 0.20f + curlL, 0.22f + curlL, 0.34f + curlL, 0.44f + curlL, 0.52f + curlL);
+                setHandCurl(false, 0.20f + curlR, 0.22f + curlR, 0.34f + curlR, 0.44f + curlR, 0.52f + curlR);
             } else if (curPose.equals("rumba")) {
                 float beat = time * 3.1f * (0.85f + 0.15f * energyMult);
                 float sx = (float) Math.sin(beat), s2 = (float) Math.sin(beat * 2f), cx = (float) Math.cos(beat);
@@ -916,12 +990,14 @@ final class PerchGlRig {
                 addRot(B_SPINE, -0.02f, -s2 * 0.12f, -sx * 0.10f);
                 addRot(B_CHEST, 0f, -sx * 0.12f, -sx * 0.08f);
                 addRot(B_HEAD, cx * 0.04f, sx * 0.10f, -sx * 0.09f);
-                addRot(B_L_UPPER_ARM, sx * 0.24f, cx * 0.18f, cx * 0.22f);
-                addRot(B_L_LOWER_ARM, cx * 0.22f, sx * 0.24f, 0.20f * sx);
-                addRot(B_L_HAND, sx * 0.18f, cx * 0.22f, sx * 0.16f);
-                addRot(B_R_UPPER_ARM, -sx * 0.24f, -cx * 0.18f, -cx * 0.22f);
-                addRot(B_R_LOWER_ARM, -cx * 0.22f, -sx * 0.24f, -0.20f * sx);
-                addRot(B_R_HAND, -sx * 0.18f, -cx * 0.22f, -sx * 0.16f);
+                // Latin arm styling in parent/rest axes: alternating raises (rz) + forward/back styling (ry).
+                // (Previously local Rx on the lowered upper arm only twisted the sleeve, stalling the arms.)
+                addPreRot(B_L_UPPER_ARM, sx * 0.10f, -cx * 0.14f, cx * 0.20f);
+                addPreRot(B_L_LOWER_ARM, 0f, -(0.10f + sx * 0.18f), sx * 0.16f);
+                addPreRot(B_L_HAND, 0f, -cx * 0.20f, sx * 0.16f);
+                addPreRot(B_R_UPPER_ARM, sx * 0.10f, cx * 0.14f, cx * 0.20f);
+                addPreRot(B_R_LOWER_ARM, 0f, 0.10f + sx * 0.18f, sx * 0.16f);
+                addPreRot(B_R_HAND, 0f, cx * 0.20f, sx * 0.16f);
                 addRot(B_L_UPPER_LEG, -sx * 0.08f, 0f, 0.03f - sx * 0.05f);
                 addRot(B_L_LOWER_LEG, Math.max(0f, sx) * 0.22f, 0f, 0f);
                 addRot(B_R_UPPER_LEG, sx * 0.08f, 0f, -0.03f - sx * 0.05f);
@@ -936,10 +1012,14 @@ final class PerchGlRig {
                 addRot(B_HEAD, dip * 0.16f, half * 0.10f, half * 0.12f);
                 addRot(B_L_SHOULDER, 0f, 0f, -dip * 0.12f);
                 addRot(B_R_SHOULDER, 0f, 0f, dip * 0.12f);
-                addRot(B_L_UPPER_ARM, half * 0.26f, 0f, -bounce * 0.22f);
-                addRot(B_L_LOWER_ARM, -bounce * 0.28f, half * 0.20f, bounce * 0.22f);
-                addRot(B_R_UPPER_ARM, -half * 0.26f, 0f, bounce * 0.22f);
-                addRot(B_R_LOWER_ARM, bounce * 0.28f, -half * 0.20f, -bounce * 0.22f);
+                // Bounce groove in parent space: both arms drive back/forward with the sway (preRx),
+                // dip on the bounce (preRz), forearms pump fists up toward the chest (preRy hinge).
+                addPreRot(B_L_UPPER_ARM, half * 0.20f, 0f, -bounce * 0.18f);
+                addPreRot(B_L_LOWER_ARM, 0f, -(0.10f + bounce * 0.26f) + half * 0.10f, bounce * 0.12f);
+                addPreRot(B_L_HAND, 0f, -bounce * 0.16f, half * 0.08f);
+                addPreRot(B_R_UPPER_ARM, half * 0.20f, 0f, bounce * 0.18f);
+                addPreRot(B_R_LOWER_ARM, 0f, 0.10f + bounce * 0.26f - half * 0.10f, -bounce * 0.12f);
+                addPreRot(B_R_HAND, 0f, bounce * 0.16f, -half * 0.08f);
                 addRot(B_L_UPPER_LEG, -dip * 0.18f, 0f, 0.045f + half * 0.03f);
                 addRot(B_L_LOWER_LEG, dip * 0.34f, 0f, 0f);
                 addRot(B_R_UPPER_LEG, -dip * 0.18f, 0f, -0.045f + half * 0.03f);
@@ -976,12 +1056,18 @@ final class PerchGlRig {
         frameRot[B_R_HEM * 3] = Math.abs(yawVelInput) * 0.015f;
         frameRot[B_R_HEM * 3 + 1] = 0f; frameRot[B_R_HEM * 3 + 2] = 0f;
 
-        // 3. Body Quaternion Forward Kinematics (blended base local quat * living delta quat!)
+        // 3. Body Quaternion Forward Kinematics
+        //    localQ = preRotQ(parent/rest-axis additive) * curBodyQ(blended base pose) * frameRotQ(bone-local additive)
+        //    walk arm swing / elbow hinge / wrist lag MUST live in preRot: after an arm is lowered by Rz(-1.24),
+        //    its local X runs down the arm, so bone-local X would twist instead of swing forward/back!
         for (int i = 0; i < bodyBoneCount; i++) {
             int p = bodyParent[i], r = i * 3, qi = i * 4;
             eulerXYZToQuat(frameRot[r], frameRot[r + 1], frameRot[r + 2], bodyTmpQ);
-            // Multiply base curBodyQ * living delta bodyTmpQ
             mulQ(curBodyQ, qi, bodyTmpQ, 0, handTmpQ, 0);
+            if (preRot[r] != 0f || preRot[r + 1] != 0f || preRot[r + 2] != 0f) {
+                eulerXYZToQuat(preRot[r], preRot[r + 1], preRot[r + 2], bodyPreQ);
+                mulQ(bodyPreQ, 0, handTmpQ, 0, handTmpQ, 0);
+            }
             if (p < 0) {
                 copyQ(handTmpQ, 0, bodyQuat, qi);
                 bodyWorld[r] = bodyRestPos[r] + hTx;
@@ -1149,6 +1235,12 @@ final class PerchGlRig {
     private void addRot(int bone, float rx, float ry, float rz) {
         int o = bone * 3;
         frameRot[o] += rx; frameRot[o + 1] += ry; frameRot[o + 2] += rz;
+    }
+
+    /** Additive rotation in parent/rest-aligned axes (pre-multiplied onto the base pose). */
+    private void addPreRot(int bone, float rx, float ry, float rz) {
+        int o = bone * 3;
+        preRot[o] += rx; preRot[o + 1] += ry; preRot[o + 2] += rz;
     }
 
     private static void nlerpQ(float[] cur, float[] tgt, int o, float t) {

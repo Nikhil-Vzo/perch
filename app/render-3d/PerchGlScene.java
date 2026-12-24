@@ -61,6 +61,7 @@ public final class PerchGlScene {
     private volatile int pendingSpeakSeed = 0;
     private volatile boolean drawBackdrop = true;
     private volatile boolean tapPending = false;
+    private volatile boolean landPending = false;
     private volatile boolean blinkPending = false;
     private volatile boolean resetRotPending = false;
     private volatile boolean directRotPending = false;
@@ -274,6 +275,10 @@ public final class PerchGlScene {
         tapPending = true;
     }
 
+    public void triggerLanding() {
+        landPending = true;
+    }
+
     public void triggerBlink() {
         blinkPending = true;
     }
@@ -414,6 +419,10 @@ public final class PerchGlScene {
             tapPending = false;
             rig.triggerTap();
             spawnTapBurst();
+        }
+        if (landPending) {
+            landPending = false;
+            rig.triggerLanding();
         }
         if (blinkPending) {
             blinkPending = false;
