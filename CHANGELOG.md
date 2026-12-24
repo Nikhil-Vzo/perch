@@ -1,5 +1,10 @@
 # Changelog
 
+## v3.7.1 (2026-12-25) — Waist Clearance & OWNverse `Standing` Pose
+- **Fixed hands merging into waist/cardigan:** Widened hanging-arm drop from `±1.36`/`±1.29` to `±1.18 rad` across `walk`, `idle`, `peace`, and `wave` after measuring exact `avatar_a.p3d` (`maxWaistX = 0.189 m`, `shX = 0.082 m`) vs `perch.p3d` clearance, giving clean daylight separation on both characters.
+- **Exact OWNverse `Standing` pose:** Added `applyStandingExact()` converted from `Standing.json` (`negXZ` VRM 1.0) with all 30 individual finger phalanges, contrapposto stance, positive backward knee flexion, and cardigan-safe hand-on-hip clearance.
+- **Matched OWNverse `A-shape`:** Updated `ashape` to exact `±0.88 rad` arms and `±0.085 rad` shoulder slope.
+
 ## v3.7 (2026-12-25) — Natural Walk Arms, Landing Settle & Fluid Top Bar
 - **Natural parent-space arm & elbow kinematics:** Added `preRot[]` / `addPreRot()` in `PerchGlRig.java` so FK composes `preRotQ * curBodyQ * frameRotQ` — fixing local-vs-parent axis twisting across `walk`, `idle`, `fly`, `dance`, `rumba`, and `hiphop`, with lateral elbow hinge bends, counter-wrist lag, and zero-GC unrolled `setHandCurl()`. Tuned `walk` shoulder drop (`±1.36 rad`), balanced stride swing (`0.28 rad` matching legs), and soft elbow bend (`0.20 + 0.42`).
 - **Post-landing cushion & pose-change follow-through:** Added `landSettle` / `triggerLanding()` critically-damped knee-dip, hip drop, and arm cushion on Home settle plus subtle hair/hem whip impulse on pose switches.

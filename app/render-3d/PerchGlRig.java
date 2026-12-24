@@ -553,6 +553,70 @@ final class PerchGlRig {
         setRQ(15, 0f, 0f, 0.70711f, 0.70711f);
     }
 
+    /** Exact OWNverse Standing.json quaternions converted to VRM 1.0 (negXZ), tuned for cardigan/waist clearance. */
+    private void applyStandingExact() {
+        useQuatBodyPose = true;
+        setBQ(B_HIPS, -0.01732f, 0.00519f, 0.07200f, 0.99724f);
+        setBQ(B_SPINE, -0.04200f, -0.01505f, -0.02600f, 0.99867f);
+        setBQ(B_CHEST, -0.01307f, -0.06800f, -0.01519f, 0.99748f);
+        setBQ(B_UPPER_CHEST, 0.05200f, -0.03601f, -0.03800f, 0.99727f);
+        setBQ(B_NECK, 0.02800f, 0.04800f, -0.03200f, 0.99794f);
+        setBQ(B_HEAD, 0.06800f, 0.12500f, -0.09500f, 0.98524f);
+        // Left arm gracefully poised outward near hip (clears puffy cardigan waist cleanly!)
+        setBQ(B_L_SHOULDER, 0.09500f, 0.14500f, -0.02500f, 0.98454f);
+        setBQ(B_L_UPPER_ARM, 0.02520f, -0.06491f, -0.34000f, 0.93784f);
+        setBQ(B_L_LOWER_ARM, 0.11000f, -0.38000f, -0.42000f, 0.81676f);
+        setBQ(B_L_HAND, 0.24000f, -0.28000f, 0.18000f, 0.91192f);
+        // Right arm relaxed down and slightly outward (rz=0.49 avoids waist/shorts merge!)
+        setBQ(B_R_SHOULDER, 0f, 0f, 0.04500f, 0.99899f);
+        setBQ(B_R_UPPER_ARM, 0.05141f, 0.05069f, 0.49000f, 0.86873f);
+        setBQ(B_R_LOWER_ARM, 0f, 0f, -0.04500f, 0.99899f);
+        setBQ(B_R_HAND, 0.16000f, 0.01070f, -0.02500f, 0.98674f);
+        // Balanced contrapposto legs (positive backward knee bend + shorts-safe hip splay!)
+        setBQ(B_L_UPPER_LEG, 0.02800f, -0.03500f, -0.05200f, 0.99764f);
+        setBQ(B_L_LOWER_LEG, 0.04728f, 0f, 0f, 0.99888f);
+        setBQ(B_L_FOOT, -0.02400f, 0f, 0.01800f, 0.99955f);
+        setBQ(B_L_TOE, 0f, 0f, 0f, 1f);
+        setBQ(B_R_UPPER_LEG, 0.03200f, -0.06800f, -0.13500f, 0.98800f);
+        setBQ(B_R_LOWER_LEG, 0.06529f, 0f, 0f, 0.99787f);
+        setBQ(B_R_FOOT, -0.03800f, -0.09500f, 0.07200f, 0.99214f);
+        setBQ(B_R_TOE, 0f, 0f, 0f, 1f);
+        setBQ(B_L_HEM, 0f, 0f, 0f, 1f);
+        setBQ(B_R_HEM, 0f, 0f, 0f, 1f);
+        // Exact 30 individual finger phalanges from Standing.json (VRM 1.0 negXZ)
+        setLQ(1, -0.08692f, 0.04273f, -0.46880f, 0.87798f);
+        setLQ(2, 0.36761f, -0.09213f, 0.36759f, 0.84926f);
+        setLQ(3, 0.02768f, 0.23780f, 0.03054f, 0.97044f);
+        setLQ(4, 0f, 0f, -0.05972f, 0.99821f);
+        setLQ(5, 0f, 0f, -0.05972f, 0.99821f);
+        setLQ(6, 0f, 0f, -0.05972f, 0.99821f);
+        setLQ(7, 0f, 0f, -0.08527f, 0.99636f);
+        setLQ(8, 0f, 0f, -0.08527f, 0.99636f);
+        setLQ(9, 0f, 0f, -0.08527f, 0.99636f);
+        setLQ(10, 0f, 0f, -0.11923f, 0.99287f);
+        setLQ(11, 0f, 0f, -0.11923f, 0.99287f);
+        setLQ(12, 0f, 0f, -0.11923f, 0.99287f);
+        setLQ(13, 0f, 0f, -0.16149f, 0.98687f);
+        setLQ(14, 0f, 0f, -0.16149f, 0.98687f);
+        setLQ(15, 0f, 0f, -0.16149f, 0.98687f);
+
+        setRQ(1, 0.05052f, -0.01103f, 0.01593f, 0.99854f);
+        setRQ(2, 0.03419f, -0.25478f, -0.03120f, 0.96589f);
+        setRQ(3, 0f, -0.20346f, 0f, 0.97908f);
+        setRQ(4, -0.00084f, -0.00488f, 0.16991f, 0.98545f);
+        setRQ(5, 0f, 0f, 0.16991f, 0.98546f);
+        setRQ(6, 0f, 0f, 0.16991f, 0.98546f);
+        setRQ(7, 0f, 0f, 0.20346f, 0.97908f);
+        setRQ(8, 0f, 0f, 0.20346f, 0.97908f);
+        setRQ(9, 0f, 0f, 0.20346f, 0.97908f);
+        setRQ(10, -0.02718f, 0.00084f, 0.22701f, 0.97351f);
+        setRQ(11, 0f, 0f, 0.22846f, 0.97355f);
+        setRQ(12, 0f, 0f, 0.22846f, 0.97355f);
+        setRQ(13, -0.03464f, -0.00813f, 0.22832f, 0.97294f);
+        setRQ(14, 0f, 0f, 0.22846f, 0.97355f);
+        setRQ(15, 0f, 0f, 0.22846f, 0.97355f);
+    }
+
     /** Accepts core poses, OWNverse Double Peace, dances, and all 41 Hermes strip poses. */
     void setPose(String rawPose) {
         String p = rawPose == null ? "idle" : rawPose.toLowerCase(Locale.US);
@@ -576,15 +640,15 @@ final class PerchGlRig {
         setB(B_HEAD, -0.02f, 0.02f, -0.03f);
 
         setB(B_L_SHOULDER, 0f, 0f, -0.06f);
-        setB(B_L_UPPER_ARM, 0.05f, 0.08f, -1.29f);
-        setB(B_L_LOWER_ARM, -0.24f, 0.12f, -0.06f);
-        setB(B_L_HAND, 0.05f, 0.08f, -0.06f);
+        setB(B_L_UPPER_ARM, 0.04f, 0.06f, -1.18f);
+        setB(B_L_LOWER_ARM, -0.22f, 0.10f, 0.04f);
+        setB(B_L_HAND, 0.05f, 0.06f, -0.04f);
         setHandNaturalRelaxed(true);
 
         setB(B_R_SHOULDER, 0f, 0f, 0.06f);
-        setB(B_R_UPPER_ARM, 0.05f, -0.08f, 1.29f);
-        setB(B_R_LOWER_ARM, -0.24f, -0.12f, 0.06f);
-        setB(B_R_HAND, 0.05f, -0.08f, 0.06f);
+        setB(B_R_UPPER_ARM, 0.04f, -0.06f, 1.18f);
+        setB(B_R_LOWER_ARM, -0.22f, -0.10f, -0.04f);
+        setB(B_R_HAND, 0.05f, -0.06f, 0.04f);
         setHandNaturalRelaxed(false);
 
         setB(B_L_UPPER_LEG, -0.03f, 0.04f, 0.045f);
@@ -611,24 +675,21 @@ final class PerchGlRig {
             setB(B_L_UPPER_ARM, 0.08f, 0.02f, -0.45f);
             setB(B_L_LOWER_ARM, -0.25f, -0.85f, 1.80f);
             setB(B_L_HAND, 0.35f, -0.25f, 0.20f);
-            setB(B_R_UPPER_ARM, 0.06f, -0.06f, 1.24f);
-            setB(B_R_LOWER_ARM, -0.26f, -0.10f, 0.08f);
+            setB(B_R_UPPER_ARM, 0.05f, -0.06f, 1.15f);
+            setB(B_R_LOWER_ARM, -0.22f, -0.10f, -0.04f);
             setHandNaturalRelaxed(false);
             setMorphTarget(M_HAPPY, 0.95f);
         } else if (p.equals("standing")) {
-            setMorphTarget(M_HAPPY, 0.28f);
-            setMorphTarget(M_RELAXED, 0.22f);
-            // Casual poised hand near hip + relaxed opposite hand
-            setB(B_L_UPPER_ARM, 0.06f, 0.12f, -1.08f);
-            setB(B_L_LOWER_ARM, -0.58f, 0.32f, -0.35f);
-            setB(B_L_HAND, 0.10f, 0.15f, -0.18f);
-            setHandCurl(true, 0.28f, 0.32f, 0.44f, 0.54f, 0.62f);
-            setHandNaturalRelaxed(false);
+            applyStandingExact();
+            setMorphTarget(M_HAPPY, 0.32f);
+            setMorphTarget(M_RELAXED, 0.25f);
         } else if (p.equals("ashape")) {
             setMorphTarget(M_HAPPY, 0.22f);
             for (int i = 0; i < tgtRot.length; i++) tgtRot[i] = 0f;
-            setB(B_L_UPPER_ARM, 0f, 0f, -0.82f);
-            setB(B_R_UPPER_ARM, 0f, 0f, 0.82f);
+            setB(B_L_SHOULDER, 0f, 0f, -0.085f);
+            setB(B_R_SHOULDER, 0f, 0f, 0.085f);
+            setB(B_L_UPPER_ARM, 0f, 0f, -0.88f);
+            setB(B_R_UPPER_ARM, 0f, 0f, 0.88f);
             setB(B_L_UPPER_LEG, 0f, 0f, 0.04f);
             setB(B_R_UPPER_LEG, 0f, 0f, -0.04f);
             setHandFlat(true); setHandFlat(false);
@@ -646,8 +707,8 @@ final class PerchGlRig {
             setB(B_L_LOWER_ARM, -0.24f, 0.22f, 1.98f);
             setB(B_L_HAND, 0.04f, -0.48f, p.equals("wave2") ? -0.16f : 0.12f);
             setHandOpen(true);
-            setB(B_R_UPPER_ARM, 0.05f, -0.06f, 1.29f);
-            setB(B_R_LOWER_ARM, -0.24f, -0.10f, 0.06f);
+            setB(B_R_UPPER_ARM, 0.05f, -0.06f, 1.18f);
+            setB(B_R_LOWER_ARM, -0.22f, -0.10f, -0.04f);
             setHandNaturalRelaxed(false);
         } else if (p.equals("happy") || p.equals("cheer") || p.equals("excited") || p.equals("laugh") || p.equals("proud")) {
             setMorphTarget(M_HAPPY, 1f);
@@ -701,11 +762,11 @@ final class PerchGlRig {
             setB(B_CHEST, 0.015f, 0f, 0f);
             setB(B_HEAD, -0.035f, 0.02f, -0.02f);
             setB(B_L_SHOULDER, 0f, 0f, -0.05f);
-            setB(B_L_UPPER_ARM, 0.03f, 0.05f, -1.36f);
+            setB(B_L_UPPER_ARM, 0.03f, 0.05f, -1.18f);
             setB(B_L_LOWER_ARM, 0f, 0f, 0f);
             setB(B_L_HAND, 0.04f, 0.06f, -0.04f);
             setB(B_R_SHOULDER, 0f, 0f, 0.05f);
-            setB(B_R_UPPER_ARM, 0.03f, -0.05f, 1.36f);
+            setB(B_R_UPPER_ARM, 0.03f, -0.05f, 1.18f);
             setB(B_R_LOWER_ARM, 0f, 0f, 0f);
             setB(B_R_HAND, 0.04f, -0.06f, 0.04f);
             setHandNaturalRelaxed(true); setHandNaturalRelaxed(false);
