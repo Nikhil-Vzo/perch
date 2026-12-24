@@ -38,7 +38,7 @@
 | **⚡ 0.0% Idle CPU** | Wallpaper-Engine-style pause when hidden, inside apps, or screen off. Adaptive `60 / 30 fps` pacing keeps a 2 GB RAM phone cool and responsive. |
 | **🎨 Dynamic Day / Night / Study Worlds** | Warm cream morning, sunlit afternoon, lavender twilight, starry night sky with crescent moon, rolling bokeh hills, and subtle grounded contact shadows. |
 | **🔒 Privacy-First & Offline** | **Zero `INTERNET` permission.** Notification listener reads only app + sender name (never message bodies). Typing pulse reads only keystroke timing in RAM — skips passwords & banking apps. |
-| **💬 Fluid 30 fps Top Bar** | Character-matched dual bust animation (`16` cel-shaded `240×240` frames) with smooth double-blinks, caption-synced lip-sync, breathing bob, head sway, and `0.0%` CPU pause when hidden. |
+| **💬 Seamless Peeking Top Bar** | Zero circle cutout inside `y = 0..200 px` — `16` angled `300×220` bust frames peeking over a dreamy lavender-cream sky with bokeh, feathered glow, frosted speech bubble pill + tail, vector doodles (`?`, `♡`, `zZ`), double-blinks, lip-sync, and `0.0%` CPU pause. |
 | **🧪 18,089 Offline Unit Tests** | Pure-Java deterministic rule, transition, physics, and safety checks runnable in CI with zero emulator required. |
 
 ---
@@ -93,9 +93,9 @@ All screenshots below are **unedited captures from a real Realme C2 (2 GB RAM, A
 
 ## 📊 Why Perch vs Typical 3D Companions
 
-| Metric | Typical Unity / Godot Pet | **Perch v3.7.1 (Pure Java + GLES 2.0)** |
+| Metric | Typical Unity / Godot Pet | **Perch v3.8 (Pure Java + GLES 2.0)** |
 | :--- | :---: | :---: |
-| **APK Size** | 65–140 MB | **5.4 MB** *(includes 2 full 3D models + 12 typing + 16 top-bar frames!)* |
+| **APK Size** | 65–140 MB | **5.4 MB** *(includes 2 full 3D models + 12 typing + 16 peeking top-bar frames!)* |
 | **Memory (PSS)** | 220–500 MB | **~23–53 MB** |
 | **Native `.so` ABI Risk** | `arm64-v8a` / `armeabi-v7a` bloat | **Zero native `.so` binaries** |
 | **Network Permissions** | Often required / analytics | **None (100% offline)** |
@@ -107,8 +107,8 @@ All screenshots below are **unedited captures from a real Realme C2 (2 GB RAM, A
 ## 🚀 Quick Start
 
 ### Option 1 — Install the Release APK (Fastest)
-1. Download `Perch-3.7.1.apk` from [**Releases**](https://github.com/Nikhil-Vzo/perch/releases/latest).
-2. Install via `adb install -r Perch-3.7.1.apk` (or tap the APK on your phone, Android 9+).
+1. Download `Perch-3.8.apk` from [**Releases**](https://github.com/Nikhil-Vzo/perch/releases/latest).
+2. Install via `adb install -r Perch-3.8.apk` (or tap the APK on your phone, Android 9+).
 3. Open **Perch** → grant **Display over other apps** → tap **Set Home Wallpaper** → pick **Perch Seamless Home**.
 4. *(Optional)* Grant **Usage Access** for app-aware reactions, **Notification Access** for sender-name greetings, or **Typing Access** for instant keystroke-synced hand taps.
 

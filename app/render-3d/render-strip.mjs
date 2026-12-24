@@ -34,43 +34,44 @@ if (isVrm0) {
 const bone = n => v.humanoid.getNormalizedBoneNode(n)
 const setExpr = (n, val) => { try { v.expressionManager.setValue(n, val) } catch {} }
 
-const OW = 240, OH = 240, SS = 2
+const OW = 300, OH = 220, SS = 2
 const W = OW * SS, H = OH * SS
 
 function poseBust(mode) {
   v.humanoid.resetNormalizedPose()
   v.expressionManager.resetValues()
 
-  // Lower arms relaxed cleanly beside torso (no T-pose!)
+  // Lower arms cleanly beside torso (no T-pose!)
   const lUA = bone('leftUpperArm'), rUA = bone('rightUpperArm')
-  const armDrop = isVrm0 ? 1.24 : -1.24
+  const armDrop = isVrm0 ? 1.18 : -1.18
   if (lUA) lUA.rotation.set(0.03, 0.05, armDrop)
   if (rUA) rUA.rotation.set(0.03, -0.05, -armDrop)
 
+  // Cozy asymmetric shoulder-lean peek (expressive, warm, never passport-stiff!)
   const head = bone('head'), neck = bone('neck'), chest = bone('chest')
-  if (chest) chest.rotation.set(0.02, 0, 0)
-  if (neck) neck.rotation.set(0, 0, 0)
-  if (head) head.rotation.set(-0.02, 0, 0)
+  if (chest) chest.rotation.set(0.04, -0.09, 0.045)
+  if (neck) neck.rotation.set(0.01, 0.03, 0.03)
+  if (head) head.rotation.set(-0.03, 0.07, 0.10)
 
   switch (mode) {
     case 'half':
-      setExpr('blink', 0.52); setExpr('happy', 0.14); break
+      setExpr('blink', 0.52); setExpr('happy', 0.16); break
     case 'blink':
-      setExpr('blink', 1.0); setExpr('happy', 0.16); break
+      setExpr('blink', 1.0); setExpr('happy', 0.18); break
     case 'happy':
-      setExpr('happy', 0.92); if (head) head.rotation.set(-0.04, -0.04, -0.04); break
+      setExpr('happy', 0.94); if (head) head.rotation.set(-0.05, 0.03, 0.13); break
     case 'talk_aa':
-      setExpr('happy', 0.28); setExpr('aa', 0.80); if (head) head.rotation.set(-0.03, 0.02, 0.02); break
+      setExpr('happy', 0.28); setExpr('aa', 0.80); if (head) head.rotation.set(-0.04, 0.09, 0.08); break
     case 'talk_oh':
-      setExpr('happy', 0.20); setExpr('oh', 0.78); if (head) head.rotation.set(-0.02, -0.02, -0.02); break
+      setExpr('happy', 0.20); setExpr('oh', 0.78); if (head) head.rotation.set(-0.03, 0.05, 0.11); break
     case 'curious':
-      setExpr('relaxed', 0.45); setExpr('surprised', 0.18)
-      if (head) head.rotation.set(-0.02, 0.06, 0.10); break
+      setExpr('relaxed', 0.40); setExpr('surprised', 0.20)
+      if (head) head.rotation.set(-0.03, 0.11, 0.16); break
     case 'sleepy':
       setExpr('blink', 0.95); setExpr('relaxed', 0.55)
-      if (head) head.rotation.set(0.09, 0.03, 0.07); break
+      if (head) head.rotation.set(0.09, 0.04, 0.12); break
     default: // idle
-      setExpr('happy', 0.24); setExpr('relaxed', 0.12); break
+      setExpr('happy', 0.28); setExpr('relaxed', 0.14); break
   }
 }
 
@@ -81,13 +82,12 @@ function renderOne(mode) {
 
   const headPos = new Vector3()
   bone('head').getWorldPosition(headPos)
-  // Consistent portrait framing: crown to upper chest, centered on head!
-  const topY = headPos.y + 0.245
-  const botY = headPos.y - 0.195
+  // Seamless peeking framing: crown near top with breathing room, shoulders bleed flush into bottom edge!
+  const topY = headPos.y + 0.215
+  const botY = headPos.y - 0.140
   const span = topY - botY
-  const midY = (topY + botY) * 0.5
-  const midX = headPos.x
-  const scale = (H * 0.94) / span
+  const midX = headPos.x + 0.008
+  const scale = (H * 0.96) / span
 
   const img = new PNG({ width: W, height: H })
   const zbuf = new Float32Array(W * H).fill(-1e6)
@@ -119,8 +119,8 @@ function renderOne(mode) {
 
   for (const m of meshes) {
     const pts = m.raw.map(r => ({
-      x: W * 0.5 + (r.x - midX) * scale,
-      y: H * 0.5 - (r.y - midY) * scale,
+      x: W * 0.48 + (r.x - midX) * scale,
+      y: H - (r.y - botY) * scale,
       z: r.z, u: r.u, v: r.v,
     }))
     const { idx, start, count, tex, isHair, isSkin, isMask } = m

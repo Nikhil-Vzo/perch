@@ -516,7 +516,7 @@ public class Main extends Activity {
   toggle("lockInteractive", "Interactive 3D lockscreen (drag to spin)", true);
   toggle("lockBubble", "Greeting bubble on lockscreen", true);
   toggle("homeTopBand", "Ambient top band on Home (fills notch area)", true);
-  label("Pose & Animation Studio (3.7.1)", 20);
+  label("Pose & Animation Studio (3.8)", 20);
   picker("character", "3D Character", CHARACTERS, CHARACTERS[0]);
   picker("homePose", "Home & Lock position / dance", HOME_POSES, "Auto");
   picker("animCharging", "Animation while charging", EVENT_POSES, "Happy");
@@ -2080,6 +2080,23 @@ public class Main extends Activity {
    private boolean stripDoubleBlink = false;
    private long stripBounceAt = 0L;
    private String stripLastPose = "";
+   private final RectF stripBubbleRect = new RectF();
+   private final Paint stripStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+   private LinearGradient cachedStripSky = null;
+   private RadialGradient cachedStripGlow = null;
+   private float cachedGlowX = -1f;
+   private boolean cachedGlowDark = false;
+   private int cachedSkyW = -1, cachedSkyH = -1, cachedSkyL = 0, cachedSkyM = 0, cachedSkyR = 0;
+
+   private void drawMiniHeart(Canvas c, float cx, float cy, float s, int color) {
+    sparklePath.reset();
+    sparklePath.moveTo(cx, cy + s * 0.65f);
+    sparklePath.cubicTo(cx - s * 1.15f, cy - s * 0.1f, cx - s * 0.72f, cy - s * 0.95f, cx, cy - s * 0.25f);
+    sparklePath.cubicTo(cx + s * 0.72f, cy - s * 0.95f, cx + s * 1.15f, cy - s * 0.1f, cx, cy + s * 0.65f);
+    sparklePath.close();
+    ink.setColor(color);
+    c.drawPath(sparklePath, ink);
+   }
 
    private void ensureStripFrames(String charId) {
     String norm = PerchGlScene.CHAR_AVATAR_A.equals(charId) ? PerchGlScene.CHAR_AVATAR_A : PerchGlScene.CHAR_COMPANION;
@@ -2183,30 +2200,48 @@ public class Main extends Activity {
     }
     int saveAlpha = stripAlpha < 0.995f ? c.saveLayerAlpha(0, 0, w, winH, (int) (stripAlpha * 255f)) : -1;
 
-    int bgTop = dark ? pal[0] : 0xfffff6e3;
-    int bgBot = dark ? pal[1] : 0xfffff0d8;
-    int haloColor = pose.equals("angry") ? (dark ? 0xff6c3844 : 0xfff6d5d5) : pose.equals("sideeye") ? (dark ? 0xff5c503a : 0xfff0e2c8) : (dark ? 0xff5c4b82 : 0xffdfd3ef);
-    int textMain = dark ? pal[3] : 0xff3b2c44;
-    int textClock = dark ? pal[4] : 0xff7a678e;
+    // Dreamy seamless lavender -> lilac -> blush-cream sky (matches Home wallpaper mood, 0 px extra height!)
+    int skyLeft  = dark ? 0xff282040 : (classicCream ? 0xffd7c8f1 : pal[0]);
+    int skyMid   = dark ? 0xff362b54 : (classicCream ? 0xffece2f8 : pal[1]);
+    int skyRight = dark ? 0xff463561 : (classicCream ? 0xfffaf0ea : pal[1]);
+    int textMain = dark ? 0xfff6efff : 0xff3b2c44;
+    int textClock = dark ? 0xffcbbde4 : 0xff6e5b86;
+    int railColor = dark ? 0xff8c72b5 : 0xffbca5de;
 
-    if (cachedBg == null || cachedW != w || cachedH != h || cachedBgTop != bgTop || cachedBgBot != bgBot) {
-     cachedBg = new LinearGradient(0, 0, 0, h, bgTop, bgBot, Shader.TileMode.CLAMP);
-     cachedW = w; cachedH = h; cachedBgTop = bgTop; cachedBgBot = bgBot;
+    if (cachedStripSky == null || cachedSkyW != w || cachedSkyH != h
+      || cachedSkyL != skyLeft || cachedSkyM != skyMid || cachedSkyR != skyRight) {
+     cachedStripSky = new LinearGradient(0, 0, w, h, new int[] { skyLeft, skyMid, skyRight },
+      new float[] { 0f, 0.56f, 1f }, Shader.TileMode.CLAMP);
+     cachedSkyW = w; cachedSkyH = h; cachedSkyL = skyLeft; cachedSkyM = skyMid; cachedSkyR = skyRight;
     }
-    ink.setShader(cachedBg);
-    c.drawRect(0, 0, w, h - 4, ink);
+    ink.setShader(cachedStripSky);
+    c.drawRect(0, 0, w, h - 3, ink);
     ink.setShader(null);
 
-    drawSparkleReusable(c, ink, sparklePath, w - 38, 166, 7f, dark ? 0x66ffe29a : 0x77d7b8ee);
-    drawSparkleReusable(c, ink, sparklePath, w - 62, 150, 5f, dark ? 0x55d8b8f5 : 0x66f2be63);
+    // Subtle atmospheric bokeh puffs & gently twinkling pastel sparkles (zero clutter!)
+    long upMs = SystemClock.uptimeMillis();
+    float tSec = (upMs - stripAnimEpoch) * 0.001f;
+    float drift = (float) Math.sin(tSec * 0.45f) * 8f;
+    ink.setColor(dark ? 0x16d7c4f6 : 0x44ffffff);
+    c.drawCircle(w * 0.24f + drift, h * 0.30f, 64f, ink);
+    ink.setColor(dark ? 0x12ffe0b8 : 0x36fff4eb);
+    c.drawCircle(w * 0.72f - drift * 0.7f, h * 0.68f, 78f, ink);
+    ink.setColor(dark ? 0x14b89ef0 : 0x30d8c2f4);
+    c.drawCircle(w * 0.90f, h * 0.24f, 46f, ink);
 
-    // Crisp 4px lavender rail + clean 10px drop shadow (zero blurry border bleed!)
-    ink.setColor(dark ? 0xff8e74b5 : 0xffb59ace);
-    c.drawRect(0, h - 4, w, h, ink);
+    float tw1 = 0.45f + 0.55f * (float) Math.abs(Math.sin(tSec * 1.4f));
+    float tw2 = 0.45f + 0.55f * (float) Math.abs(Math.sin(tSec * 1.9f + 1.3f));
+    drawSparkleReusable(c, ink, sparklePath, w - 38f, 152f, 5.5f + tw1 * 3.0f, dark ? 0x70ffe8a3 : 0x99ffffff);
+    drawSparkleReusable(c, ink, sparklePath, w - 82f, 128f, 3.8f + tw2 * 2.2f, dark ? 0x55d8b8f5 : 0x80c9b0eb);
+    drawSparkleReusable(c, ink, sparklePath, w * 0.42f, 32f, 3.2f + tw2 * 2.0f, dark ? 0x50ffe8a3 : 0x88ffffff);
+
+    // Crisp 3px lavender rail + soft 8px shadow below y = 200 (zero blurry bleed!)
+    ink.setColor(railColor);
+    c.drawRect(0, h - 3, w, h, ink);
     if (cleanRail && winH > h) {
-     int shH = Math.min(winH, h + 10);
+     int shH = Math.min(winH, h + 8);
      if (cachedShadow == null || cachedShH != shH || cachedDark != dark) {
-      cachedShadow = new LinearGradient(0, h, 0, shH, dark ? 0x38000000 : 0x1e3f2d56, 0x00000000, Shader.TileMode.CLAMP);
+      cachedShadow = new LinearGradient(0, h, 0, shH, dark ? 0x36000000 : 0x1a3f2d56, 0x00000000, Shader.TileMode.CLAMP);
       cachedShH = shH; cachedDark = dark;
      }
      ink.setShader(cachedShadow);
@@ -2221,7 +2256,7 @@ public class Main extends Activity {
      if (lb != null) {
       if (p.getBoolean("cornerClock", true)) {
        ink.setTypeface(Typeface.DEFAULT_BOLD); ink.setTextAlign(Paint.Align.RIGHT);
-       ink.setTextSize(18); ink.setColor(textClock);
+       ink.setTextSize(17); ink.setColor(textClock);
        c.drawText(Rules.clock(ms), w - 18, 28, ink);
       }
       ink.setColor(dark ? 0x44000000 : 0x1e3e2d52);
@@ -2238,45 +2273,48 @@ public class Main extends Activity {
     }
 
     slot.compute(w, h, p.getInt("size", 98), p.getInt("x", 4), p.getInt("y", 100));
-    float size = slot.size;
-    float x = slot.cx - size * 0.5f;
-    float y = slot.cy - size * 0.5f;
+    boolean onLeft = slot.cx <= w * 0.5f;
     boolean nap = pose.equals("nap");
     float settleT = liveFlyOverlayActive ? Rules.easeOutBack(Rules.clamp((stripAlpha - 0.1f) / 0.9f, 0f, 1f)) : 1f;
-    float slideY = (1f - settleT) * 10f;
+    float slideY = (1f - settleT) * 18f;
 
-    // Fluid 30 fps live anime bust animation (matches active character: Default or AvatarSample A!)
-    long upMs = SystemClock.uptimeMillis();
+    // Fluid 30 fps seamless peeking bust (NO circle badge! Shoulders bleed flush into rail!)
     ensureStripFrames(activeCharacterId(Stage.this));
     int sIdx = pickFluidStripFrame(upMs);
     Bitmap liveBm = (sIdx >= 0 && sIdx < stripFrames.length) ? stripFrames[sIdx] : null;
     if (liveBm == null) liveBm = stripFrames[0];
 
-    float tSec = (upMs - stripAnimEpoch) * 0.001f;
     boolean talking = upMs < stripSpeakUntilMs && p.getBoolean("lipSync", true);
-    float breathRate = nap ? 1.35f : (talking ? 4.8f : 2.15f);
+    float breathRate = nap ? 1.35f : (talking ? 4.8f : 2.1f);
     float breath = (float) Math.sin(tSec * breathRate);
-    float swayDeg = (float) Math.sin(tSec * (talking ? 3.2f : 1.05f)) * (nap ? 1.2f : (talking ? 3.4f : 2.2f));
-    float bobY = breath * (talking ? 2.6f : 1.8f);
+    float swayDeg = (float) Math.sin(tSec * (talking ? 3.1f : 0.95f)) * (nap ? 1.2f : (talking ? 2.6f : 1.7f));
     float bounceAge = (upMs - stripBounceAt) * 0.001f;
     float bounce = (bounceAge >= 0f && bounceAge < 0.36f)
-     ? (float) (Math.sin(bounceAge / 0.36f * Math.PI) * Math.exp(-bounceAge * 4.5f) * 6.5f) : 0f;
-    float squashX = 1f - breath * 0.014f + bounce * 0.006f;
-    float squashY = 1f + breath * 0.018f - bounce * 0.005f;
+     ? (float) (Math.sin(bounceAge / 0.36f * Math.PI) * Math.exp(-bounceAge * 4.5f) * 5.0f) : 0f;
+    float squashX = 1f - breath * 0.012f + bounce * 0.005f;
+    float squashY = 1f + breath * 0.018f - bounce * 0.004f;
 
-    // Breathing lavender aura ring (subtle organic glow!)
-    float auraR = size * (0.465f + breath * 0.012f);
-    ink.setColor(haloColor);
-    c.drawCircle(slot.cx, slot.cy + slideY, auraR, ink);
-    // Clip cleanly inside the avatar circle so bust floats seamlessly inside its frame!
+    float bmW = 264f; // 300x220 aspect -> 264x194 fits crisp inside y=0..200 with airy hair room!
+    float bmH = (liveBm != null && liveBm.getWidth() > 0) ? (bmW * liveBm.getHeight() / liveBm.getWidth()) : 194f;
+    float anchorX = onLeft ? 128f : (w - 128f);
+
+    // Soft feathered RadialGradient glow behind head (zero visible circle/oval edge!)
+    if (cachedStripGlow == null || cachedGlowX != anchorX || cachedGlowDark != dark) {
+     cachedStripGlow = new RadialGradient(anchorX, h * 0.56f, 128f,
+      dark ? 0x36dfd0fa : 0x70ffffff, 0x00ffffff, Shader.TileMode.CLAMP);
+     cachedGlowX = anchorX; cachedGlowDark = dark;
+    }
+    ink.setShader(cachedStripGlow);
+    c.drawRect(Math.max(0f, anchorX - 135f), 0f, Math.min(w, anchorX + 135f), h - 3, ink);
+    ink.setShader(null);
+
+    // Clip to strip height so shoulders/hair stay perfectly flush at y = h - 3!
     c.save();
-    sparklePath.reset();
-    sparklePath.addCircle(slot.cx, slot.cy + slideY, size * 0.455f, Path.Direction.CW);
-    c.clipPath(sparklePath);
-    c.translate(slot.cx, slot.cy + slideY + size * 0.48f - bobY - bounce);
-    c.rotate(nap ? (-14f + swayDeg * 0.4f) : swayDeg);
-    c.scale((0.88f + 0.12f * settleT) * squashX, (0.88f + 0.12f * settleT) * squashY);
-    dest.set(-size * 0.50f, -size * 0.96f, size * 0.50f, size * 0.04f);
+    c.clipRect(0, 0, w, h - 3);
+    c.translate(anchorX, (h + 2f) + slideY - bounce * 0.6f);
+    c.rotate(nap ? (onLeft ? -8f : 8f) + swayDeg * 0.4f : swayDeg);
+    c.scale((onLeft ? 1f : -1f) * squashX * (0.92f + 0.08f * settleT), squashY * (0.92f + 0.08f * settleT));
+    dest.set(-bmW * 0.5f, -bmH, bmW * 0.5f, 4f);
     if (liveBm != null) {
      ink.setColor(0xffffffff);
      c.drawBitmap(liveBm, null, dest, ink);
@@ -2286,42 +2324,133 @@ public class Main extends Activity {
     }
     c.restore();
 
+    // Expressive vector anime emotion doodle beside her head (zero emoji bloat!)
+    float dX = onLeft ? (anchorX + 82f) : (anchorX - 82f);
+    float dBob = (float) Math.sin(tSec * 2.6f) * 3.5f;
+    if (nap) {
+     ink.setTypeface(Typeface.DEFAULT_BOLD); ink.setTextAlign(Paint.Align.CENTER);
+     ink.setColor(dark ? 0xffdfd4f7 : 0xff7b63a3);
+     ink.setTextSize(19f); c.drawText("z", dX - 8f, 66f + dBob, ink);
+     ink.setTextSize(25f); c.drawText("Z", dX + 10f, 44f - dBob * 0.6f, ink);
+    } else if (pose.equals("think") || pose.equals("confused") || pose.equals("peek") || pose.equals("sideeye") || pose.equals("squint")) {
+     c.save();
+     c.translate(dX, 50f + dBob);
+     c.rotate(onLeft ? 14f : -14f);
+     ink.setTypeface(Typeface.DEFAULT_BOLD); ink.setTextAlign(Paint.Align.CENTER);
+     ink.setTextSize(31f); ink.setColor(dark ? 0xffe4d8fb : 0xff9d7ec9);
+     c.drawText("?", 0f, 10f, ink);
+     c.restore();
+    } else if (pose.equals("angry") || pose.equals("pout")) {
+     stripStroke.setStyle(Paint.Style.STROKE); stripStroke.setStrokeWidth(3.2f);
+     stripStroke.setStrokeCap(Paint.Cap.ROUND); stripStroke.setColor(0xffe07b8a);
+     float px = dX, py = 46f + dBob;
+     c.drawArc(px - 10f, py - 10f, px - 1f, py - 1f, -20f, 110f, false, stripStroke);
+     c.drawArc(px + 1f, py + 1f, px + 10f, py + 10f, 160f, 110f, false, stripStroke);
+    } else if (pose.equals("happy") || pose.equals("wave") || pose.equals("wave2") || pose.equals("cheer")
+      || pose.equals("excited") || pose.equals("dance") || pose.equals("doublepeace") || pose.equals("peace") || pose.equals("laugh")) {
+     drawMiniHeart(c, dX, 46f + dBob, 7.5f, dark ? 0xffe5b4f0 : 0xffb985d8);
+     drawSparkleReusable(c, ink, sparklePath, dX + (onLeft ? 18f : -18f), 64f - dBob * 0.5f, 5.5f, dark ? 0x99ffe6a6 : 0xbbffffff);
+    } else {
+     drawSparkleReusable(c, ink, sparklePath, dX, 48f + dBob, 5.5f + tw1 * 2f, dark ? 0x99e0cdf8 : 0xccffffff);
+    }
+
     // Schedule silky 33 ms (~30 fps) animation while visible; pauses completely at 0.0% CPU when hidden!
     if (!panelHiddenForHome && stripAlpha > 0.02f) {
      postInvalidateDelayed(33L);
     }
 
-    if (nap) {
-     ink.setColor(dark ? 0xffd8ccf0 : 0xff624977); ink.setTextSize(22); ink.setTextAlign(Paint.Align.LEFT);
-     c.drawText("z", x + 24, y + size * 0.5f, ink); c.drawText("Z", x + 42, y + size * 0.4f, ink);
-    }
-    float a = slot.cx < w / 2f ? x + size + 8 : 12, b = slot.cx < w / 2f ? w - 12 : x - 8;
-    ink.setTypeface(Typeface.DEFAULT_BOLD); ink.setTextAlign(Paint.Align.CENTER);
-    float center = (a + b) / 2f, space = b - a - 14;
+    // Quiet corner clock at top-right (or top-left when mirrored)
     if (p.getBoolean("cornerClock", true)) {
-     boolean right = center > w / 2f;
-     ink.setTextAlign(right ? Paint.Align.RIGHT : Paint.Align.LEFT);
-     ink.setTextSize(18); ink.setColor(textClock);
-     c.drawText(Rules.clock(ms), right ? w - 18 : 18, 29, ink);
-     ink.setTextAlign(Paint.Align.CENTER);
+     ink.setTypeface(Typeface.DEFAULT_BOLD);
+     ink.setTextAlign(onLeft ? Paint.Align.RIGHT : Paint.Align.LEFT);
+     ink.setTextSize(17f); ink.setColor(textClock);
+     c.drawText(Rules.clock(ms), onLeft ? (w - 18f) : 18f, 29f, ink);
     }
+
+    // When idle: pure serene peeking scene (NO empty box or dots!)
     if (text.isEmpty()) {
-     if (!pose.equals("nap")) {
-      ink.setColor(dark ? 0xff9d8ab8 : 0xffb6a2cb);
-      for (int i = -1; i <= 1; i++) c.drawCircle(center + 19 * i, 109, i == 0 ? 5 : 3, ink);
-     }
      if (saveAlpha != -1) c.restoreToCount(saveAlpha);
      return;
     }
-    ink.setTextSize(29); ink.setColor(textMain);
-    if (ink.measureText(text) <= space) c.drawText(text, center, 121, ink);
-    else {
+
+    // Cute frosted-white speech bubble pill with pointer tail aiming straight at her cheek!
+    float areaL = onLeft ? 256f : 18f;
+    float areaR = onLeft ? (w - 18f) : (w - 256f);
+    float maxBubW = areaR - areaL;
+    float padX = 26f, padY = 18f;
+    ink.setTypeface(Typeface.DEFAULT_BOLD);
+    ink.setTextAlign(Paint.Align.CENTER);
+    ink.setTextSize(25f);
+
+    String line1 = text, line2 = null;
+    float textW = ink.measureText(text);
+    if (textW > maxBubW - padX * 2f) {
      int split = text.length() / 2, at = text.lastIndexOf(' ', split);
-     if (at < split / 2) at = split;
-     String one = text.substring(0, at).trim(), two = text.substring(at).trim();
-     ink.setTextSize(Math.min(28, 29 * space / Math.max(ink.measureText(one), ink.measureText(two))));
-     c.drawText(one, center, 102, ink); c.drawText(two, center, 140, ink);
+     if (at < split / 2) at = text.indexOf(' ', split);
+     if (at <= 0 || at >= text.length() - 1) at = split;
+     line1 = text.substring(0, at).trim();
+     line2 = text.substring(at).trim();
+     float mMax = Math.max(ink.measureText(line1), ink.measureText(line2));
+     float fitSz = Math.min(24f, 25f * (maxBubW - padX * 2f) / Math.max(1f, mMax));
+     ink.setTextSize(fitSz);
+     textW = Math.max(ink.measureText(line1), ink.measureText(line2));
     }
+    float bubW = Math.min(maxBubW, Math.max(140f, textW + padX * 2f));
+    float bubH = (line2 == null) ? 68f : 98f;
+    float bubL = onLeft ? Math.min(areaR - bubW, areaL + Math.max(0f, (maxBubW - bubW) * 0.22f))
+                        : Math.max(areaL, areaR - bubW - Math.max(0f, (maxBubW - bubW) * 0.22f));
+    float bubT = (h - bubH) * 0.5f + 12f;
+    float bubR = bubL + bubW, bubB = bubT + bubH;
+    float popScale = (bounceAge >= 0f && bounceAge < 0.26f)
+     ? (0.90f + 0.10f * Rules.easeOutBack(bounceAge / 0.26f)) : 1f;
+
+    c.save();
+    float bCx = (bubL + bubR) * 0.5f, bCy = (bubT + bubB) * 0.5f;
+    c.translate(bCx, bCy);
+    c.scale(popScale, popScale);
+    c.translate(-bCx, -bCy);
+
+    // Ultra-soft bubble drop shadow
+    stripBubbleRect.set(bubL, bubT + 4f, bubR, bubB + 4f);
+    ink.setColor(dark ? 0x33000000 : 0x163f2d56);
+    c.drawRoundRect(stripBubbleRect, 34f, 34f, ink);
+
+    // Pointer tail toward Perch's cheek
+    float tailY = bubT + bubH * 0.56f;
+    sparklePath.reset();
+    if (onLeft) {
+     sparklePath.moveTo(bubL + 10f, tailY - 9f);
+     sparklePath.lineTo(bubL - 14f, tailY + 6f);
+     sparklePath.lineTo(bubL + 14f, tailY + 11f);
+    } else {
+     sparklePath.moveTo(bubR - 10f, tailY - 9f);
+     sparklePath.lineTo(bubR + 14f, tailY + 6f);
+     sparklePath.lineTo(bubR - 14f, tailY + 11f);
+    }
+    sparklePath.close();
+
+    // Frosted warm-white fill + subtle lavender rim
+    int bubFill = dark ? 0xd63e3158 : 0xecffffff;
+    int bubRim = dark ? 0x77b9a2dc : 0x77c8b4e4;
+    stripBubbleRect.set(bubL, bubT, bubR, bubB);
+    ink.setColor(bubFill);
+    c.drawPath(sparklePath, ink);
+    c.drawRoundRect(stripBubbleRect, 34f, 34f, ink);
+    stripStroke.setStyle(Paint.Style.STROKE);
+    stripStroke.setStrokeWidth(1.6f);
+    stripStroke.setColor(bubRim);
+    c.drawRoundRect(stripBubbleRect, 34f, 34f, stripStroke);
+
+    // Crisp plum dialogue text centered inside pill
+    ink.setColor(textMain);
+    if (line2 == null) {
+     c.drawText(line1, bCx, bCy + ink.getTextSize() * 0.34f, ink);
+    } else {
+     float lh = ink.getTextSize() * 1.24f;
+     c.drawText(line1, bCx, bCy - lh * 0.18f + 2f, ink);
+     c.drawText(line2, bCx, bCy + lh * 0.82f + 2f, ink);
+    }
+    c.restore();
     if (saveAlpha != -1) c.restoreToCount(saveAlpha);
    }
   }

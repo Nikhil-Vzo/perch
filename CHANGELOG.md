@@ -1,5 +1,10 @@
 # Changelog
 
+## v3.8 (2026-12-25) — Seamless Peeking Top Bar (`0 px` Extra Height)
+- **Replaced circular badge with seamless peeking companion:** Re-rendered `16` wider `300×220` angled 2× supersampled cel-shaded bust frames (`8` per character) whose shoulders bleed flush into the crisp `3 px` bottom rail inside the exact same `y = 0..200 px` budget.
+- **Dreamy atmospheric sky & feathered glow:** Multi-stop lavender → lilac → warm blush-cream gradient (with dark twilight variant), drifting soft bokeh puffs, twinkling 4-point sparkles, and cached feathered `RadialGradient` glow behind Perch's head.
+- **Frosted speech bubble pill & vector doodles:** Rounded frosted-white pill with soft plum drop shadow, subtle lavender rim, pointer tail aiming at her cheek, `easeOutBack` pop-in (clean empty sky when idle), plus tiny vector anime emotion marks (`?`, `♡` + sparkle, coral anger tick, floating `zZ`).
+
 ## v3.7.1 (2026-12-25) — Waist Clearance & OWNverse `Standing` Pose
 - **Fixed hands merging into waist/cardigan:** Widened hanging-arm drop from `±1.36`/`±1.29` to `±1.18 rad` across `walk`, `idle`, `peace`, and `wave` after measuring exact `avatar_a.p3d` (`maxWaistX = 0.189 m`, `shX = 0.082 m`) vs `perch.p3d` clearance, giving clean daylight separation on both characters.
 - **Exact OWNverse `Standing` pose:** Added `applyStandingExact()` converted from `Standing.json` (`negXZ` VRM 1.0) with all 30 individual finger phalanges, contrapposto stance, positive backward knee flexion, and cardigan-safe hand-on-hip clearance.
