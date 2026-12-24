@@ -66,27 +66,46 @@ Perch ships with **13 sparse Face morph targets** (including all 5 vowels `aa`, 
 
 ---
 
-## 🎬 Live Demo (Home → Calculator → Clock → Settings → Gboard Typing)
+## 🎬 Live Demo (Both Models: Home → Seamless Top Bar → Gboard Typing → Studio)
 
 <div align="center">
-  <img src="docs/images/perch-demo.gif" width="290" alt="Perch live walkthrough on Realme C2: Home, Calculator, Clock, Settings, and custom 3D keyboard typing animation" />
+  <img src="docs/images/perch-demo.gif" width="290" alt="Perch v3.8 live walkthrough on Realme C2 featuring both Default Cream Tee and AvatarSample A Cardigan across Home, Calculator, Gboard typing, and Studio" />
   <br />
-  <sub><em>Unedited real-device capture on a 2 GB RAM Realme C2 (Android 9, PowerVR GE8320).</em></sub>
+  <sub><em>Unedited real-device capture on a 2 GB RAM Realme C2 (Android 9, PowerVR GE8320) — equal footage of both bundled VRM characters.</em></sub>
 </div>
 
 ---
 
-## 📸 Live Screenshots
+## 📸 Live Screenshots (Equal Showcase for Both Models)
 
 All screenshots below are **unedited captures from a real Realme C2 (2 GB RAM, Android 9, PowerVR GE8320)**:
 
+### Model 1 — `Default (Cream Tee)` (VRM 1.0)
+
 <div align="center">
 
-| Default (`Double Peace`) | AvatarSample A (`Standing`) | Live 3D Keyboard Typing | Pose & Animation Studio |
-| :---: | :---: | :---: | :---: |
-| <img src="docs/images/character-cream-tee.png" width="210" alt="Default Cream Tee Double Peace on Realme C2" /> | <img src="docs/images/character-cardigan.png" width="210" alt="AvatarSample A Cardigan Standing pose on Realme C2" /> | <img src="docs/images/keyboard-typing.png" width="210" alt="Custom 3D keyboard typing overlay on Gboard" /> | <img src="docs/images/pose-studio.png" width="210" alt="Perch Pose and Animation Studio 3.7" /> |
-| Zero shorts clipping · exact VRM1 quats | Exact `Standing` pose · clean waist clearance | Alternating L/R taps + key sparkles | Matching top bar · 14 poses |
+| Home (`Double Peace`) | Seamless Peeking Top Bar | Gboard 3D Typing + Top Bar |
+| :---: | :---: | :---: |
+| <img src="docs/images/character-cream-tee.png" width="220" alt="Default Cream Tee Double Peace on Realme C2" /> | <img src="docs/images/top-bar-cream-tee.png" width="220" alt="Default Cream Tee seamless peeking top bar inside Calculator" /> | <img src="docs/images/typing-cream-tee.png" width="220" alt="Default Cream Tee peeking top bar and 3D Gboard typing hands" /> |
+| Exact VRM1 quats · zero shorts clipping | Frosted bubble pill · feathered glow | Alternating L/R hands · 5-vowel lip-sync |
 
+</div>
+
+### Model 2 — `AvatarSample A (Cardigan)` (VRM 0.x)
+
+<div align="center">
+
+| Home (`OWNverse Standing`) | Seamless Peeking Top Bar | Gboard 3D Typing + Top Bar |
+| :---: | :---: | :---: |
+| <img src="docs/images/character-cardigan.png" width="220" alt="AvatarSample A Cardigan Standing pose on Realme C2" /> | <img src="docs/images/top-bar.png" width="220" alt="AvatarSample A seamless peeking top bar with anime emotion mark" /> | <img src="docs/images/typing-cardigan.png" width="220" alt="AvatarSample A peeking top bar and 3D Gboard typing hands" /> |
+| Contrapposto stance · clean waist clearance | Anime emotion doodles · `0 px` extra height | Matching 3D bust + teal-nail hands on Gboard |
+
+</div>
+
+<div align="center">
+  <img src="docs/images/pose-studio.png" width="230" alt="Perch Pose and Animation Studio 3.7+" />
+  <br />
+  <sub><em>Pose &amp; Animation Studio — instant GLThread character swap, 14 poses/dances, and per-event triggers.</em></sub>
 </div>
 
 ---
