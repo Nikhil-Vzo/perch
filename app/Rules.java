@@ -20,8 +20,36 @@ final class Rules {
    SimpleDateFormat f=new SimpleDateFormat("h:mm a 'IST'",Locale.US);f.setTimeZone(IST);return f;
   }
  };
+ static final ThreadLocal<SimpleDateFormat> TIME_NUM_FMT=new ThreadLocal<SimpleDateFormat>(){
+  @Override protected SimpleDateFormat initialValue(){
+   SimpleDateFormat f=new SimpleDateFormat("h:mm",Locale.US);f.setTimeZone(IST);return f;
+  }
+ };
+ static final ThreadLocal<SimpleDateFormat> AMPM_FMT=new ThreadLocal<SimpleDateFormat>(){
+  @Override protected SimpleDateFormat initialValue(){
+   SimpleDateFormat f=new SimpleDateFormat("a",Locale.US);f.setTimeZone(IST);return f;
+  }
+ };
+ static final ThreadLocal<SimpleDateFormat> DATE_SHORT_FMT=new ThreadLocal<SimpleDateFormat>(){
+  @Override protected SimpleDateFormat initialValue(){
+   SimpleDateFormat f=new SimpleDateFormat("EEE, MMM d",Locale.US);f.setTimeZone(IST);return f;
+  }
+ };
  static String clock(long time){
   return CLOCK_FMT.get().format(new Date(time));
+ }
+ static String timeShort(long time){
+  return TIME_NUM_FMT.get().format(new Date(time));
+ }
+ static String amPm(long time){
+  return AMPM_FMT.get().format(new Date(time));
+ }
+ static String dateShort(long time){
+  return DATE_SHORT_FMT.get().format(new Date(time));
+ }
+ static String batteryBadge(int pct,boolean plugged){
+  if(pct<0||pct>100)return plugged?"Charging":"";
+  return (plugged?"⚡ ":"")+pct+"%";
  }
  // -------- 3.2: Notification / typing / threat helpers (pure, JVM-testable) --------
  static final long STORAGE_APP_LIMIT=1536L*1024L*1024L; // 1.5 GB single-app hog

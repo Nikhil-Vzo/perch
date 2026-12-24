@@ -9,7 +9,7 @@
 **A living, zero-bloat 3D VRM anime companion for Android — built in pure Java & OpenGL ES 2.0 to run smoothly at 60 fps on 2 GB RAM phones.**
 
 [![Release](https://img.shields.io/github/v/release/Nikhil-Vzo/perch?style=for-the-badge&color=B59ACE&labelColor=3B2C44)](https://github.com/Nikhil-Vzo/perch/releases/latest)
-[![Unit Tests](https://img.shields.io/github/actions/workflow/status/Nikhil-Vzo/perch/check.yml?branch=main&style=for-the-badge&label=18%2C081%20TESTS&color=8EC5A2&labelColor=3B2C44)](https://github.com/Nikhil-Vzo/perch/actions)
+[![Unit Tests](https://img.shields.io/github/actions/workflow/status/Nikhil-Vzo/perch/check.yml?branch=main&style=for-the-badge&label=18%2C089%20TESTS&color=8EC5A2&labelColor=3B2C44)](https://github.com/Nikhil-Vzo/perch/actions)
 [![License: MIT](https://img.shields.io/badge/License-MIT-F5CC6A?style=for-the-badge&labelColor=3B2C44)](LICENSE)
 [![APK Size](https://img.shields.io/badge/APK-4.8%20MB%20(2%20Models)-DFD3EF?style=for-the-badge&labelColor=3B2C44)](https://github.com/Nikhil-Vzo/perch/releases/latest)
 [![OpenGL ES 2.0](https://img.shields.io/badge/OpenGL%20ES-2.0%20Pure%20Java-FFF6E3?style=for-the-badge&labelColor=3B2C44)](docs/ARCHITECTURE.md)

@@ -670,6 +670,16 @@ class Check {
   test(hm.state==Rules.PerchState.STRIP);
   test(hm.onDrawerVisibilityChanged(false)==Rules.PerchState.STRIP); // wall not visible -> do not fly home
 
+  // ---------------- 3.6: Ambient Home top band helpers ----------------
+  test(Rules.dateShort(0).equals("Thu, Jan 1"));
+  test(Rules.timeShort(0).equals("5:30"));
+  test(Rules.amPm(0).equals("AM"));
+  test(Rules.batteryBadge(84,true).equals("⚡ 84%"));
+  test(Rules.batteryBadge(62,false).equals("62%"));
+  test(Rules.batteryBadge(-1,true).equals("Charging"));
+  test(Rules.batteryBadge(-1,false).isEmpty());
+  test(Rules.batteryBadge(101,false).isEmpty());
+
   System.out.println(count+" checks passed");
  }
 }

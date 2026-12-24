@@ -76,6 +76,8 @@ public final class PerchGlScene {
     private volatile int envTop = 0xFFFFF6E3, envMid = 0xFFEDE2F7, envBot = 0xFFDFD3EF;
     private volatile boolean envNight = false, envCharging = false, envLocked = false;
     private volatile float envDim = 0f;
+    private volatile float topScrim = 0f;
+    private volatile float minBubbleTopPx = 336f;
     private volatile float gazeX = 0f, gazeY = 0f, gazeStrength = 0f;
 
     // Speech bubble cache (rendered lazily to Canvas Bitmap only when msg changes)
@@ -102,7 +104,7 @@ public final class PerchGlScene {
     // Uniform/Attribute locations
     private int cPos, cNorm, cUv, cJnt, cWgt, cBones, cMvp, cModelRot, cTex, cShade, cMatKind, cAlpha, cNight, cLight;
     private int oPos, oONorm, oUv, oJnt, oWgt, oBones, oMvp, oWidth, oColor, oAlpha, oTex;
-    private int sQuadPos, sTop, sMid, sBot, sTime, sAspect, sNight, sDim, sShadow;
+    private int sQuadPos, sTop, sMid, sBot, sTime, sAspect, sNight, sDim, sTopScrim, sShadow;
     private int qPos, qUv, qCol, qTex;
 
     // Pre-allocated matrices & buffers (zero GC per frame!)
@@ -235,6 +237,14 @@ public final class PerchGlScene {
 
     public void setDrawBackdrop(boolean draw) {
         drawBackdrop = draw;
+    }
+
+    public void setTopScrim(float scrim) {
+        topScrim = clamp(scrim, 0f, 0.65f);
+    }
+
+    public void setMinBubbleTopPx(float px) {
+        minBubbleTopPx = clamp(px, 140f, 520f);
     }
 
     public void setBubbleText(String msg, float alpha, float pop) {
@@ -622,6 +632,7 @@ public final class PerchGlScene {
         GLES20.glUniform1f(sAspect, (float) viewW / (float) viewH);
         GLES20.glUniform1f(sNight, nightMix);
         GLES20.glUniform1f(sDim, envDim);
+        GLES20.glUniform1f(sTopScrim, topScrim);
         float shRx = 0.21f * (hs / 0.62f);
         float shAlpha = clamp(alpha * 0.28f * (1f - Math.max(0f, 0.85f - by) * 1.4f), 0f, 0.30f);
         GLES20.glUniform4f(sShadow, cx, by - 0.008f, shRx, shAlpha);
@@ -949,7 +960,7 @@ public final class PerchGlScene {
 
     private void drawBubbleQuad(float cxNorm, float byNorm, float hs, float alpha, float pop, float timeSec) {
         // Safe clearance: HomeWall (viewH=1560) below HUD clock (y=332); LockScreen (overscanned 1360) below Interactive Preview header (y=148)
-        float minTopPx = viewH >= 1450 ? 336f : 152f;
+        float minTopPx = viewH >= 1450 ? minBubbleTopPx : 152f;
         float minTopNorm = minTopPx / (float) viewH;
 
         float targetW = Math.min(viewW * 0.84f, bubbleW * (viewW / 720f)) * pop;
@@ -1109,6 +1120,7 @@ public final class PerchGlScene {
         sAspect = GLES20.glGetUniformLocation(progSky, "uAspect");
         sNight = GLES20.glGetUniformLocation(progSky, "uNight");
         sDim = GLES20.glGetUniformLocation(progSky, "uDim");
+        sTopScrim = GLES20.glGetUniformLocation(progSky, "uTopScrim");
         sShadow = GLES20.glGetUniformLocation(progSky, "uShadow");
 
         qPos = GLES20.glGetAttribLocation(progQuad, "aPos");

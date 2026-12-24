@@ -159,6 +159,7 @@ final class PerchGlShaders {
         "uniform float uAspect;\n" +
         "uniform float uNight;\n" +
         "uniform float uDim;\n" +
+        "uniform float uTopScrim;\n" +
         "uniform vec4 uShadow; // xy=centerUv, z=radiusX, w=alpha\n" +
         "varying vec2 vUv;\n" +
         "float cloudPuff(vec2 p, vec2 c, vec2 r) {\n" +
@@ -168,6 +169,16 @@ final class PerchGlShaders {
         "void main() {\n" +
         "  float y = vUv.y;\n" +
         "  vec3 col = y < 0.55 ? mix(uTopColor, uMidColor, y / 0.55) : mix(uMidColor, uBotColor, (y - 0.55) / 0.45);\n" +
+        "  // Richer living pastel header sky band (y = 0..0.16) — seamless painted gradient, zero wireframe box\n" +
+        "  if (y < 0.175) {\n" +
+        "    float topFade = smoothstep(0.175, 0.0, y);\n" +
+        "    vec3 dayWash = mix(vec3(0.952, 0.885, 0.945), vec3(0.992, 0.922, 0.858), vUv.x);\n" +
+        "    vec3 nightWash = vec3(0.175, 0.145, 0.285);\n" +
+        "    col = mix(col, mix(dayWash, nightWash, uNight), topFade * (0.72 + 0.14 * uNight));\n" +
+        "    vec2 np = vec2((vUv.x - 0.5) * uAspect, y - 0.015);\n" +
+        "    float notchGlow = exp(-dot(np, np) * 18.0) * 0.18;\n" +
+        "    col += mix(vec3(1.0, 0.97, 0.90), vec3(0.76, 0.66, 0.98), uNight) * notchGlow;\n" +
+        "  }\n" +
         "  // Gentle sunlit aura behind Perch\n" +
         "  vec2 ap = vec2((vUv.x - 0.5) * uAspect, y - 0.54);\n" +
         "  float aura = exp(-dot(ap, ap) * 5.8);\n" +
@@ -210,9 +221,16 @@ final class PerchGlShaders {
         "                   cloudPuff(p, vec2(c1x + 0.055, 0.058), vec2(0.085, 0.032)));\n" +
         "    cl = max(cl, cloudPuff(p, vec2(c2x, 0.105), vec2(0.12, 0.032)));\n" +
         "    cl = max(cl, cloudPuff(p, vec2(c2x - 0.05, 0.098), vec2(0.078, 0.028)));\n" +
-        "    cl = max(cl, cloudPuff(p, vec2(c3x, 0.30), vec2(0.16, 0.040)) * 0.65);\n" +
-        "    vec3 cloudCol = mix(vec3(1.0, 0.985, 0.955), vec3(0.86, 0.80, 0.95), uNight * 0.65);\n" +
-        "    col = mix(col, cloudCol, cl * (0.68 - 0.28 * uNight));\n" +
+        "    vec3 cloudSh = mix(vec3(0.91, 0.86, 0.96), vec3(0.62, 0.55, 0.78), uNight * 0.7);\n" +
+        "    vec3 cloudCol = mix(mix(cloudSh, vec3(1.0, 0.99, 0.975), smoothstep(0.12, 0.04, y)), vec3(0.86, 0.80, 0.95), uNight * 0.65);\n" +
+        "    col = mix(col, cloudCol, cl * (0.72 - 0.24 * uNight));\n" +
+        "  }\n" +
+        "  // Clean editorial status-bar veil (y=0.128..0.165) + razor hairline so white icons stay crisp\n" +
+        "  if (uTopScrim > 0.01 && y > 0.126 && y < 0.168) {\n" +
+        "    float band = smoothstep(0.126, 0.129, y) * (1.0 - smoothstep(0.162, 0.168, y));\n" +
+        "    col = mix(col, mix(vec3(0.32, 0.25, 0.40), vec3(0.16, 0.13, 0.26), uNight), band * uTopScrim * 1.18);\n" +
+        "    float rule = exp(-pow((y - 0.1275) * 900.0, 2.0)) * 0.16;\n" +
+        "    col = mix(col, vec3(0.45, 0.36, 0.54), rule);\n" +
         "  }\n" +
         "  // Rolling dreamy lavender bokeh hills at bottom (Y-band culled!)\n" +
         "  if (y > 0.81) {\n" +
@@ -241,6 +259,14 @@ final class PerchGlShaders {
         "    vec2 sd = vec2((vUv.x - uShadow.x) / max(uShadow.z, 0.001), (y - uShadow.y) / max(uShadow.z * 0.145, 0.001));\n" +
         "    float sh = exp(-dot(sd, sd) * 1.45) * uShadow.w;\n" +
         "    col = mix(col, vec3(0.40, 0.28, 0.46), sh);\n" +
+        "  }\n" +
+        "  // Quiet soft-frosted bottom navigation shelf (y=0.936..1.0) so real Android nav buttons sit cleanly apart from Perch\n" +
+        "  if (uTopScrim > 0.01 && y > 0.930) {\n" +
+        "    float shelf = smoothstep(0.930, 0.942, y);\n" +
+        "    vec3 shelfCol = mix(vec3(0.968, 0.948, 0.988), vec3(0.19, 0.15, 0.30), uNight);\n" +
+        "    col = mix(col, shelfCol, shelf * 0.82);\n" +
+        "    float topLine = exp(-pow((y - 0.936) * 800.0, 2.0)) * 0.14;\n" +
+        "    col = mix(col, mix(vec3(0.55, 0.45, 0.66), vec3(0.80, 0.72, 0.94), uNight), topLine);\n" +
         "  }\n" +
         "  // Subtle dim on lockscreen if requested\n" +
         "  col *= (1.0 - uDim * 0.32);\n" +

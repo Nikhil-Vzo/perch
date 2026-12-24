@@ -515,7 +515,8 @@ public class Main extends Activity {
   toggle("homeRotate", "Drag to rotate on Home (horizontal lock)", true);
   toggle("lockInteractive", "Interactive 3D lockscreen (drag to spin)", true);
   toggle("lockBubble", "Greeting bubble on lockscreen", true);
-  label("Pose & Animation Studio (3.5)", 20);
+  toggle("homeTopBand", "Ambient top band on Home (fills notch area)", true);
+  label("Pose & Animation Studio (3.6)", 20);
   picker("character", "3D Character", CHARACTERS, CHARACTERS[0]);
   picker("homePose", "Home & Lock position / dance", HOME_POSES, "Auto");
   picker("animCharging", "Animation while charging", EVENT_POSES, "Happy");
@@ -2253,8 +2254,15 @@ public class Main extends Activity {
    long hudLastMin = -1L;
    String hudLastLabel = "";
    int hudLastClockColor = 0, hudLastLabelColor = 0;
+   int hudLastBat = -99;
+   boolean hudLastPlug = false, hudLastBand = false;
+   final Paint hudFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+   final Paint hudStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+   final RectF hudRect = new RectF();
    static final float HUD_TOP_PX = 276f;
    static final float HUD_H_PX = 56f;
+   static final float BAND_TOP_PX = 0f;
+   static final float BAND_H_PX = 200f;
    static final String HUD_VS =
     "attribute vec2 aPos; attribute vec2 aUv; varying vec2 vUv; void main(){ gl_Position=vec4(aPos,0.0,1.0); vUv=aUv; }";
    static final String HUD_FS =
@@ -2270,7 +2278,7 @@ public class Main extends Activity {
     setOffsetNotificationsEnabled(true);
     scene = new PerchGlScene(HomeWall.this);
     scene.setDrawBackdrop(true);
-    scene.setTransform(0.5f, 0.89f, 0.60f, 0f, 1f);
+    scene.setTransform(0.5f, 0.86f, 0.57f, 0f, 1f);
     gl = new GlHost("PerchHomeGL", android.os.Process.THREAD_PRIORITY_DISPLAY, false, this);
    }
 
@@ -2445,14 +2453,14 @@ public class Main extends Activity {
     surfW = Math.max(1, width); surfH = Math.max(1, height);
     if (scene != null) scene.onSurfaceCreated(surfW, surfH);
     initHud();
-    float homeH = surfH * 0.60f;
-    homeFlight.snapHome(surfW * 0.5f, surfH * 0.89f - homeH * 0.5f, homeH);
+    float homeH = surfH * 0.57f;
+    homeFlight.snapHome(surfW * 0.5f, surfH * 0.86f - homeH * 0.5f, homeH);
    }
 
    @Override public void onGlResized(int width, int height) {
     surfW = Math.max(1, width); surfH = Math.max(1, height);
     if (scene != null) scene.onSurfaceChanged(surfW, surfH);
-    updateHudQuad();
+    updateHudQuad(prefs(HomeWall.this).getBoolean("homeTopBand", true));
     hudLastMin = -1L;
    }
 
@@ -2550,8 +2558,11 @@ public class Main extends Activity {
     float bubbleAlpha = (homeFlight.active || dim > 0.35f) ? 0f : 1f;
 
     if (scene != null && scene.isReady()) {
+     boolean topBandOn = prefs(HomeWall.this).getBoolean("homeTopBand", true);
      scene.setCharacter(activeCharacterId(HomeWall.this));
      scene.setEnvironment(pal[0], pal[1], pal[2], isNight, livePlugged, locked, dim);
+     scene.setTopScrim(topBandOn ? 0.30f : 0f);
+     scene.setMinBubbleTopPx(topBandOn ? 276f : 336f);
      scene.setLipSyncEnabled(prefs(HomeWall.this).getBoolean("lipSync", true));
      scene.setEnergy(energyMult(prefs(HomeWall.this).getString("animEnergy", "Lively")));
      scene.setPose(poseUse);
@@ -2603,17 +2614,22 @@ public class Main extends Activity {
     GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
     GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
     GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
-    updateHudQuad();
+    updateHudQuad(prefs(HomeWall.this).getBoolean("homeTopBand", true));
     if (hudBmp == null) {
-     hudBmp = Bitmap.createBitmap(720, (int) HUD_H_PX, Bitmap.Config.ARGB_8888);
+     hudBmp = Bitmap.createBitmap(720, (int) BAND_H_PX, Bitmap.Config.ARGB_8888);
      hudCanvas = new Canvas(hudBmp);
     }
+    hudFillPaint.setStyle(Paint.Style.FILL);
+    hudStrokePaint.setStyle(Paint.Style.STROKE);
+    hudStrokePaint.setStrokeWidth(2f);
     hudLastMin = -1L;
    }
 
-   private void updateHudQuad() {
-    float yTopNdc = 1f - (HUD_TOP_PX / Math.max(1f, surfH)) * 2f;
-    float yBotNdc = 1f - ((HUD_TOP_PX + HUD_H_PX) / Math.max(1f, surfH)) * 2f;
+   private void updateHudQuad(boolean bandMode) {
+    float topPx = bandMode ? BAND_TOP_PX : HUD_TOP_PX;
+    float hPx = bandMode ? BAND_H_PX : HUD_H_PX;
+    float yTopNdc = 1f - (topPx / Math.max(1f, surfH)) * 2f;
+    float yBotNdc = 1f - ((topPx + hPx) / Math.max(1f, surfH)) * 2f;
     float[] q = new float[] { -1f, yTopNdc, 0f, 0f, 1f, yTopNdc, 1f, 0f, -1f, yBotNdc, 0f, 1f, 1f, yBotNdc, 1f, 1f };
     if (hudQuad == null) hudQuad = ByteBuffer.allocateDirect(q.length * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
     hudQuad.clear();
@@ -2622,19 +2638,90 @@ public class Main extends Activity {
 
    private void drawHudIfReady(long ms, String label, int clockCol, int labelCol, float alpha) {
     if (hudProg == 0 || hudTexId == 0 || hudQuad == null || hudBmp == null || alpha <= 0.01f) return;
+    boolean bandMode = prefs(HomeWall.this).getBoolean("homeTopBand", true);
+    int bat = liveBattery;
+    boolean plug = livePlugged;
     long min = ms / 60000L;
-    if (min != hudLastMin || !label.equals(hudLastLabel) || clockCol != hudLastClockColor || labelCol != hudLastLabelColor) {
+    if (min != hudLastMin || !label.equals(hudLastLabel) || clockCol != hudLastClockColor
+      || labelCol != hudLastLabelColor || bat != hudLastBat || plug != hudLastPlug || bandMode != hudLastBand) {
      hudLastMin = min; hudLastLabel = label; hudLastClockColor = clockCol; hudLastLabelColor = labelCol;
+     hudLastBat = bat; hudLastPlug = plug; hudLastBand = bandMode;
+     updateHudQuad(bandMode);
      hudBmp.eraseColor(0);
-     hudPaint.setTypeface(Typeface.DEFAULT_BOLD);
-     hudPaint.setTextSize(30f);
-     hudPaint.setTextAlign(Paint.Align.RIGHT);
-     hudPaint.setColor(clockCol);
-     hudCanvas.drawText(Rules.clock(ms), 684f, 38f, hudPaint);
-     hudPaint.setTextSize(20f);
-     hudPaint.setTextAlign(Paint.Align.LEFT);
-     hudPaint.setColor(labelCol);
-     hudCanvas.drawText(label, 36f, 36f, hudPaint);
+     if (bandMode) {
+      // Minimal editorial typography floating directly on the living sky — ZERO boxy card, ZERO emojis, ZERO candy pills!
+      boolean nightDark = ((clockCol >> 16) & 0xFF) > 180;
+      int inkPrimary = nightDark ? 0xFFF4EFFA : 0xFF362840;
+      int inkQuiet = nightDark ? 0xFFC5B6DC : 0xFF75608A;
+
+      // Left wing (x = 42..300, clears waterdrop notch cleanly): refined clock + tracked uppercase date
+      hudPaint.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+      hudPaint.setTextAlign(Paint.Align.LEFT);
+      hudPaint.setColor(inkPrimary);
+      hudPaint.setTextSize(62f);
+      hudPaint.setLetterSpacing(-0.02f);
+      String tStr = Rules.timeShort(ms);
+      hudCanvas.drawText(tStr, 42f, 128f, hudPaint);
+      float tW = hudPaint.measureText(tStr);
+
+      hudPaint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+      hudPaint.setTextSize(17f);
+      hudPaint.setLetterSpacing(0.06f);
+      hudPaint.setColor(inkQuiet);
+      hudCanvas.drawText(Rules.amPm(ms), 42f + tW + 8f, 124f, hudPaint);
+
+      hudPaint.setTextSize(17f);
+      hudPaint.setLetterSpacing(0.11f);
+      hudCanvas.drawText(Rules.dateShort(ms).toUpperCase(Locale.US), 44f, 162f, hudPaint);
+
+      // Right wing (x = 440..678, clears notch): custom vector battery glyph + clean tracked status dot
+      hudPaint.setTextAlign(Paint.Align.RIGHT);
+      hudPaint.setLetterSpacing(0.02f);
+      hudPaint.setTextSize(26f);
+      hudPaint.setColor(inkPrimary);
+      int pct = (bat >= 0 && bat <= 100) ? bat : -1;
+      String pctText = pct >= 0 ? (pct + "%") : (plug ? "CHG" : "--");
+      hudCanvas.drawText(pctText, 676f, 126f, hudPaint);
+      float pctW = hudPaint.measureText(pctText);
+
+      // Crisp minimalist vector battery outline + fill bar (zero emoji!)
+      float bx1 = 676f - pctW - 14f, bx0 = bx1 - 36f, by0 = 107f, by1 = 127f;
+      hudStrokePaint.setStrokeWidth(2.4f);
+      hudStrokePaint.setColor(plug ? 0xFF4F8E6B : inkQuiet);
+      hudRect.set(bx0, by0, bx1, by1);
+      hudCanvas.drawRoundRect(hudRect, 5f, 5f, hudStrokePaint);
+      hudFillPaint.setColor(plug ? 0xFF4F8E6B : inkQuiet);
+      hudRect.set(bx1 + 2f, by0 + 5.5f, bx1 + 5.5f, by1 - 5.5f);
+      hudCanvas.drawRoundRect(hudRect, 1.8f, 1.8f, hudFillPaint);
+      float frac = pct >= 0 ? Math.max(0.12f, pct / 100f) : 0.65f;
+      int fillCol = plug ? 0xFF5FA37D : (pct >= 0 && pct <= 20 ? 0xFFC96B6B : (nightDark ? 0xFFC5B6DC : 0xFF7B6594));
+      hudFillPaint.setColor(fillCol);
+      hudRect.set(bx0 + 3.5f, by0 + 3.5f, bx0 + 3.5f + (bx1 - bx0 - 7f) * frac, by1 - 3.5f);
+      hudCanvas.drawRoundRect(hudRect, 2.5f, 2.5f, hudFillPaint);
+
+      // Bottom right: subtle 6px colored dot + quiet uppercase status label
+      String statusUp = label.toUpperCase(Locale.US);
+      hudPaint.setTextSize(16f);
+      hudPaint.setLetterSpacing(0.11f);
+      hudPaint.setColor(inkQuiet);
+      hudCanvas.drawText(statusUp, 676f, 162f, hudPaint);
+      float sw = hudPaint.measureText(statusUp);
+      hudFillPaint.setColor(plug ? 0xFF5FA37D : (nightDark ? 0xFFB8A2DB : 0xFF9A7EC0));
+      hudCanvas.drawCircle(676f - sw - 13f, 156.5f, 4.5f, hudFillPaint);
+
+      hudPaint.setLetterSpacing(0f);
+      hudPaint.setTypeface(Typeface.DEFAULT_BOLD);
+     } else {
+      hudPaint.setTypeface(Typeface.DEFAULT_BOLD);
+      hudPaint.setTextSize(30f);
+      hudPaint.setTextAlign(Paint.Align.RIGHT);
+      hudPaint.setColor(clockCol);
+      hudCanvas.drawText(Rules.clock(ms), 684f, 38f, hudPaint);
+      hudPaint.setTextSize(20f);
+      hudPaint.setTextAlign(Paint.Align.LEFT);
+      hudPaint.setColor(labelCol);
+      hudCanvas.drawText(label, 36f, 36f, hudPaint);
+     }
      GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, hudTexId);
      GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, hudBmp, 0);
     }
