@@ -1,5 +1,6 @@
 package local.c2.perch;
 
+import android.graphics.SurfaceTexture;
 import android.opengl.EGL14;
 import android.opengl.EGLConfig;
 import android.opengl.EGLContext;
@@ -11,6 +12,7 @@ import android.os.HandlerThread;
 import android.os.Process;
 import android.util.Log;
 import android.view.Choreographer;
+import android.view.Surface;
 import android.view.SurfaceHolder;
 
 /**
@@ -45,6 +47,8 @@ final class GlHost {
  private EGLConfig eglConfig;
 
  private SurfaceHolder holder;
+ private SurfaceTexture texHolder;
+ private Surface rawSurface;
  private int width, height;
  private boolean paused = true;
  private boolean surfaceReady = false;
@@ -118,7 +122,9 @@ final class GlHost {
    unscheduleFrame();
    surfaceReady = false;
    holder = null;
+   texHolder = null;
    destroyWindowSurface();
+   if (rawSurface != null) { rawSurface.release(); rawSurface = null; }
   }
  };
 
@@ -127,7 +133,9 @@ final class GlHost {
    unscheduleFrame();
    surfaceReady = false;
    holder = null;
+   texHolder = null;
    destroyAllEgl();
+   if (rawSurface != null) { rawSurface.release(); rawSurface = null; }
    if (thread != null) {
     thread.quitSafely();
     thread = null;
@@ -170,11 +178,46 @@ final class GlHost {
     boolean sameHolder = (holder == sh && eglSurface != EGL14.EGL_NO_SURFACE);
     boolean sizeChanged = (w != width || h != height);
     holder = sh;
+    texHolder = null;
+    if (rawSurface != null) { rawSurface.release(); rawSurface = null; }
     width = Math.max(1, w);
     height = Math.max(1, h);
     surfaceReady = true;
     if (!sameHolder) {
      destroyWindowSurface();
+     ensureReady();
+    } else if (sizeChanged && createdCalled && makeCurrent()) {
+     GLES20.glViewport(0, 0, width, height);
+     cb.onGlResized(width, height);
+    }
+    if (!paused && eglSurface != EGL14.EGL_NO_SURFACE) scheduleNextFrame();
+   }
+  });
+ }
+
+ void setSurfaceTexture(final SurfaceTexture st, final int w, final int h) {
+  if (released || st == null) return;
+  ensureThread();
+  handler.post(new Runnable() {
+   @Override public void run() {
+    if (released) return;
+    boolean sameTex = (texHolder == st && eglSurface != EGL14.EGL_NO_SURFACE);
+    boolean sizeChanged = (w != width || h != height);
+    holder = null;
+    width = Math.max(1, w);
+    height = Math.max(1, h);
+    surfaceReady = true;
+    if (!sameTex) {
+     destroyWindowSurface();
+     if (rawSurface != null) { rawSurface.release(); rawSurface = null; }
+     texHolder = st;
+     try {
+      rawSurface = new Surface(st);
+     } catch (RuntimeException ex) {
+      Log.w(TAG, threadName + ": failed creating Surface from SurfaceTexture", ex);
+      rawSurface = null;
+      return;
+     }
      ensureReady();
     } else if (sizeChanged && createdCalled && makeCurrent()) {
      GLES20.glViewport(0, 0, width, height);
@@ -257,12 +300,12 @@ final class GlHost {
  }
 
  private void ensureReady() {
-  if (!surfaceReady || holder == null) return;
+  if (!surfaceReady || (holder == null && rawSurface == null)) return;
   if (eglDisplay == EGL14.EGL_NO_DISPLAY) {
    if (!initDisplayAndContext()) return;
   }
   if (eglSurface == EGL14.EGL_NO_SURFACE) {
-   if (!createWindowSurface(holder)) return;
+   if (!createWindowSurface()) return;
   }
   if (!makeCurrent()) return;
   GLES20.glViewport(0, 0, width, height);
@@ -318,12 +361,13 @@ final class GlHost {
   return true;
  }
 
- private boolean createWindowSurface(SurfaceHolder sh) {
+ private boolean createWindowSurface() {
   if (eglDisplay == EGL14.EGL_NO_DISPLAY || eglConfig == null) return false;
   try {
-   if (!sh.getSurface().isValid()) return false;
+   Surface target = rawSurface != null ? rawSurface : (holder != null ? holder.getSurface() : null);
+   if (target == null || !target.isValid()) return false;
    int[] surfAttrs = new int[] { EGL14.EGL_NONE };
-   eglSurface = EGL14.eglCreateWindowSurface(eglDisplay, eglConfig, sh.getSurface(), surfAttrs, 0);
+   eglSurface = EGL14.eglCreateWindowSurface(eglDisplay, eglConfig, target, surfAttrs, 0);
    if (eglSurface == EGL14.EGL_NO_SURFACE) {
     Log.w(TAG, threadName + ": eglCreateWindowSurface failed 0x" + Integer.toHexString(EGL14.eglGetError()));
     return false;

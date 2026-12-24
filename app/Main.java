@@ -516,7 +516,7 @@ public class Main extends Activity {
   toggle("lockInteractive", "Interactive 3D lockscreen (drag to spin)", true);
   toggle("lockBubble", "Greeting bubble on lockscreen", true);
   toggle("homeTopBand", "Ambient top band on Home (fills notch area)", true);
-  label("Pose & Animation Studio (3.8)", 20);
+  label("Pose & Animation Studio (3.9)", 20);
   picker("character", "3D Character", CHARACTERS, CHARACTERS[0]);
   picker("homePose", "Home & Lock position / dance", HOME_POSES, "Auto");
   picker("animCharging", "Animation while charging", EVENT_POSES, "Happy");
@@ -581,7 +581,7 @@ public class Main extends Activity {
 
  public static class Stage extends Service implements Runnable {
   static final long EVENT_TTL = 8000L;
-  SharedPreferences p; WindowManager wm; Panel panel; Handler handler = new Handler(); Random random = new Random();
+  SharedPreferences p; WindowManager wm; FrameLayout stripRoot; StripBgView stripBg; StripGlView stripGl; Panel panel; Handler handler = new Handler(); Random random = new Random();
   final Rules.Picker picker = new Rules.Picker(random);
   final Rules.ContextMemory ctx = new Rules.ContextMemory();
   final Rules.EventQueue eventQ = new Rules.EventQueue(EVENT_TTL);
@@ -1056,14 +1056,18 @@ public class Main extends Activity {
   }
 
   void applyPanelVisibilityForState(Rules.PerchState s) {
-   if (!visible || panel == null) return;
+   if (!visible || stripRoot == null) return;
    boolean hideForLock = liveLockActivityVisible;
    boolean hideForHome = liveWallVisible && !liveDrawerOpen && (s == Rules.PerchState.HOME || s == Rules.PerchState.FLY_TO_HOME);
    boolean shouldHide = hideForLock || hideForHome;
    if (shouldHide != panelHiddenForHome) {
     panelHiddenForHome = shouldHide;
-    panel.setVisibility(shouldHide ? View.INVISIBLE : View.VISIBLE);
-    if (!shouldHide) panel.invalidate();
+    stripRoot.setVisibility(shouldHide ? View.INVISIBLE : View.VISIBLE);
+    if (stripGl != null) stripGl.setActive(!shouldHide && !lounging);
+    if (!shouldHide) {
+     if (stripBg != null) stripBg.invalidate();
+     if (panel != null) panel.invalidate();
+    }
    }
   }
 
@@ -1527,12 +1531,13 @@ public class Main extends Activity {
   }
 
   void updateWinLayout() {
-   if (!visible) return;
+   if (!visible || stripRoot == null) return;
    int wantH = (lounging && p.getBoolean("lounge", true)) ? 268 : 212;
    if (wantH == lastWinH) return;
-   WindowManager.LayoutParams l = new WindowManager.LayoutParams(-1, wantH, 2038, 8 | 16 | 256 | 512, PixelFormat.TRANSLUCENT);
+   WindowManager.LayoutParams l = new WindowManager.LayoutParams(-1, wantH, 2038,
+    8 | 16 | 256 | 512 | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED, PixelFormat.TRANSLUCENT);
    l.y = -200; l.gravity = Gravity.TOP | Gravity.LEFT; l.layoutInDisplayCutoutMode = 1; l.setTitle("PerchStrip");
-   try { wm.updateViewLayout(panel, l); lastWinH = wantH; } catch (RuntimeException ignored) {}
+   try { wm.updateViewLayout(stripRoot, l); lastWinH = wantH; } catch (RuntimeException ignored) {}
   }
 
   // GLES 2.0 spring flight overlay (Home -> Top Strip)
@@ -1540,6 +1545,9 @@ public class Main extends Activity {
   final FlyGlOverlay.Listener flyListener = new FlyGlOverlay.Listener() {
    @Override public void onFlyProgress(float stripAlpha, boolean settled) {
     liveFlyStripAlpha = stripAlpha;
+    if (stripRoot != null && !panelHiddenForHome) stripRoot.post(() -> {
+     if (stripRoot != null) stripRoot.setAlpha(Rules.clamp(liveFlyStripAlpha, 0f, 1f));
+    });
     if (panel != null && !panelHiddenForHome) panel.postInvalidateOnAnimation();
     if (settled) {
      synchronized (SM_LOCK) { stateMachine.onFlightSettled(); }
@@ -1586,6 +1594,8 @@ public class Main extends Activity {
   void finishFlyToStrip() {
    stopFly();
    liveFlyStripAlpha = 1f;
+   if (stripRoot != null) stripRoot.setAlpha(1f);
+   if (stripBg != null && !panelHiddenForHome) stripBg.invalidate();
    if (panel != null && !panelHiddenForHome) panel.invalidate();
   }
 
@@ -1619,7 +1629,16 @@ public class Main extends Activity {
    serviceState = "Starting";
    PendingIntent pauseIntent = PendingIntent.getBroadcast(this, 1, new Intent(this, Pause.class), PendingIntent.FLAG_IMMUTABLE);
    startForeground(1, new Notification.Builder(this, "strip").setSmallIcon(android.R.drawable.ic_menu_view).addAction(android.R.drawable.ic_media_pause, "Pause", pauseIntent).setContentTitle("Perch").setContentText("Adjust poses or pause").setContentIntent(PendingIntent.getActivity(this, 0, new Intent(this, Main.class), PendingIntent.FLAG_IMMUTABLE)).build());
+   stripRoot = new FrameLayout(this);
+   stripBg = new StripBgView();
+   stripGl = new StripGlView(this);
    panel = new Panel();
+   FrameLayout.LayoutParams fullLp = new FrameLayout.LayoutParams(
+    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
+   FrameLayout.LayoutParams glLp = new FrameLayout.LayoutParams(280, 198, Gravity.TOP | Gravity.LEFT);
+   stripRoot.addView(stripBg, fullLp);
+   stripRoot.addView(stripGl, glLp);
+   stripRoot.addView(panel, fullLp);
    try (InputStream s = getAssets().open("reactions.json")) { lines = new JSONObject(new Scanner(s, "UTF-8").useDelimiter("\\A").next()); }
    catch (Exception e) { android.util.Log.e("Perch", "Caption bank unavailable", e); lines = new JSONObject(); }
 
@@ -1694,7 +1713,8 @@ public class Main extends Activity {
    String cmd = i == null ? null : i.getStringExtra("cmd");
    if ("flyPreview".equals(cmd)) {
     panelHiddenForHome = false;
-    if (panel != null) panel.setVisibility(View.VISIBLE);
+    if (stripRoot != null) stripRoot.setVisibility(View.VISIBLE);
+    if (stripGl != null) stripGl.setActive(true);
     startFlyToTop();
     wake();
     return START_STICKY;
@@ -1758,7 +1778,11 @@ public class Main extends Activity {
    handler.removeCallbacks(drawerCloseVerify); drawerClosePending = false;
    detachPeekHands();
    if (meter != null) { detach(meter); meter = null; }
-   if (visible) { detach(panel); visible = false; lastWinH = 0; panelHiddenForHome = false; }
+   if (visible) {
+    if (stripGl != null) stripGl.setActive(false);
+    detach(stripRoot);
+    visible = false; lastWinH = 0; panelHiddenForHome = false;
+   }
   }
 
   public void onDestroy() {
@@ -1784,7 +1808,10 @@ public class Main extends Activity {
    }
    appCats.clear();
    clearPendingApp();
-   hide(); panel.release(); stageInstance = null; serviceState = "Stopped";
+   hide();
+   if (stripGl != null) { stripGl.release(); stripGl = null; }
+   if (panel != null) panel.release();
+   stageInstance = null; serviceState = "Stopped";
    picker.reset(); ctx.clear(); Rules.ExpressionEngine.resetHistory();
    liveWallVisible = false; syncBridge(); notifyWall(); super.onDestroy();
   }
@@ -1925,12 +1952,16 @@ public class Main extends Activity {
     suspendPanel();
     return;
    }
-   if (visible && !panel.isAttachedToWindow()) hide();
+   if (visible && !stripRoot.isAttachedToWindow()) hide();
    if (!visible) {
     int wantH = 212;
-    WindowManager.LayoutParams l = new WindowManager.LayoutParams(-1, wantH, 2038, 8 | 16 | 256 | 512, PixelFormat.TRANSLUCENT);
+    WindowManager.LayoutParams l = new WindowManager.LayoutParams(-1, wantH, 2038,
+     8 | 16 | 256 | 512 | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED, PixelFormat.TRANSLUCENT);
     l.y = -200; l.gravity = Gravity.TOP | Gravity.LEFT; l.layoutInDisplayCutoutMode = 1; l.setTitle("PerchStrip");
-    try { wm.addView(panel, l); visible = true; lastWinH = wantH; failures = 0; serviceState = "Running"; }
+    try {
+     wm.addView(stripRoot, l); visible = true; lastWinH = wantH; failures = 0; serviceState = "Running";
+     if (stripGl != null) stripGl.setActive(!panelHiddenForHome && !lounging);
+    }
     catch (RuntimeException ex) {
      android.util.Log.w("Perch", "Window attach failed", ex);
      int delay = Rules.retryDelay(failures++);
@@ -1991,7 +2022,12 @@ public class Main extends Activity {
    long interval = p.getInt("minutes", 30) * 60000L;
    boolean canLounge = p.getBoolean("seamless", true) && p.getBoolean("lounge", true) && p.getBoolean("body", true)
     && !onHomeNow && !liveLockActivityVisible && !liveFlyOverlayActive && !keyboard && !ringing && !(alarmUntil > t) && t >= priorityUntil && t >= until && text.isEmpty() && (t - lastActiveAt >= 26000L);
-   if (canLounge != lounging) { lounging = canLounge; updateWinLayout(); if (!panelHiddenForHome) panel.invalidate(); }
+   if (canLounge != lounging) {
+    lounging = canLounge;
+    updateWinLayout();
+    if (stripGl != null) stripGl.setActive(!panelHiddenForHome && !lounging);
+    if (!panelHiddenForHome) panel.invalidate();
+   }
    if (until <= t) {
     if (p.getBoolean("breaks", true) && t - session >= interval && t >= nextBreak) {
      lastActiveAt = t; lounging = false;
@@ -2066,27 +2102,14 @@ public class Main extends Activity {
      tried.remove(k);
     }
    }
-   // Fluid 30 fps anime bust animator (Perch 3.7): matches active character (companion / avatar_a),
-   // half-blink smooth transitions, caption-synced lip-sync, breathing squash/stretch, head sway, 0% CPU when hidden!
-   private final String[] STRIP_SUFFIXES = { "idle", "half", "blink", "happy", "talk_aa", "talk_oh", "curious", "sleepy" };
-   private final Bitmap[] stripFrames = new Bitmap[STRIP_SUFFIXES.length];
-   private String stripLoadedChar = "";
-   private String stripLastText = "";
-   private long stripSpeakUntilMs = 0L;
-   private long stripSpeakStartMs = 0L;
-   private long stripAnimEpoch = SystemClock.uptimeMillis();
-   private long stripNextBlinkAt = 0L;
-   private long stripBlinkStartAt = -1L;
-   private boolean stripDoubleBlink = false;
-   private long stripBounceAt = 0L;
-   private String stripLastPose = "";
+   // Perch 3.9: Zero-allocation sky layer underneath the live 3D TextureView bust!
    private final RectF stripBubbleRect = new RectF();
    private final Paint stripStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
-   private LinearGradient cachedStripSky = null;
-   private RadialGradient cachedStripGlow = null;
-   private float cachedGlowX = -1f;
-   private boolean cachedGlowDark = false;
-   private int cachedSkyW = -1, cachedSkyH = -1, cachedSkyL = 0, cachedSkyM = 0, cachedSkyR = 0;
+   private long stripAnimEpoch = SystemClock.uptimeMillis();
+   private String stripLastText = "";
+   private String stripLastPose = "";
+   private long stripBounceAt = 0L;
+   private boolean stripLastOnLeft = true;
 
    private void drawMiniHeart(Canvas c, float cx, float cy, float s, int color) {
     sparklePath.reset();
@@ -2098,156 +2121,28 @@ public class Main extends Activity {
     c.drawPath(sparklePath, ink);
    }
 
-   private void ensureStripFrames(String charId) {
-    String norm = PerchGlScene.CHAR_AVATAR_A.equals(charId) ? PerchGlScene.CHAR_AVATAR_A : PerchGlScene.CHAR_COMPANION;
-    if (norm.equals(stripLoadedChar)) return;
-    stripLoadedChar = norm;
-    for (int i = 0; i < STRIP_SUFFIXES.length; i++) {
-     Bitmap old = stripFrames[i];
-     stripFrames[i] = null;
-     if (old != null && !old.isRecycled()) old.recycle();
-     try (InputStream is = getAssets().open("strip_" + norm + "_" + STRIP_SUFFIXES[i] + ".png")) {
-      stripFrames[i] = BitmapFactory.decodeStream(is);
-     } catch (IOException ignored) {}
-    }
-   }
-
-   private int pickFluidStripFrame(long upMs) {
-    // 1. Detect new caption -> trigger natural lip-sync talking!
-    String curText = text == null ? "" : text;
-    if (!curText.equals(stripLastText)) {
-     stripLastText = curText;
-     stripBounceAt = upMs;
-     if (!curText.isEmpty() && p.getBoolean("lipSync", true) && !pose.equals("nap") && !pose.equals("doze")) {
-      long dur = Math.min(3600L, Math.max(950L, curText.length() * 68L));
-      stripSpeakStartMs = upMs;
-      stripSpeakUntilMs = upMs + dur;
-     }
-    }
-    if (!pose.equals(stripLastPose)) {
-     stripLastPose = pose;
-     stripBounceAt = upMs;
-    }
-
-    // 2. Priority states: nap/sleepy -> talking lip-sync -> blink (half->full->half) -> mood!
-    if (pose.equals("nap") || pose.equals("doze") || pose.equals("yawn")) return 7; // sleepy
-    if (upMs < stripSpeakUntilMs && p.getBoolean("lipSync", true)) {
-     long el = upMs - stripSpeakStartMs;
-     int cyc = (int) ((el / 115L) % 4L);
-     if (cyc == 0) return 4; // talk_aa
-     if (cyc == 1) return 5; // talk_oh
-     if (cyc == 2) return 4; // talk_aa
-     return 0;               // brief consonant close
-    }
-
-    // Smooth natural anime double-blink (idle -> half -> blink -> half -> idle)
-    if (stripNextBlinkAt == 0L) stripNextBlinkAt = upMs + 2400L;
-    if (stripBlinkStartAt < 0L && upMs >= stripNextBlinkAt) {
-     stripBlinkStartAt = upMs;
-     stripDoubleBlink = (upMs % 5L) == 0L;
-     stripNextBlinkAt = upMs + 2800L + (upMs % 2400L);
-    }
-    if (stripBlinkStartAt >= 0L) {
-     long age = upMs - stripBlinkStartAt;
-     long dur = stripDoubleBlink ? 360L : 175L;
-     if (age < dur) {
-      long local = age > 180L ? (age - 180L) : age;
-      if (local < 45L) return 1;      // half
-      if (local < 115L) return 2;     // closed
-      if (local < 165L) return 1;     // half
-      return 0;
-     }
-     stripBlinkStartAt = -1L;
-    }
-
-    // Map live poses to matching fluid bust expression
-    if (pose.equals("happy") || pose.equals("wave") || pose.equals("wave2") || pose.equals("cheer")
-      || pose.equals("excited") || pose.equals("laugh") || pose.equals("proud") || pose.equals("dance")
-      || pose.equals("doublepeace") || pose.equals("peace") || pose.equals("fly")) return 3; // happy
-    if (pose.equals("think") || pose.equals("confused") || pose.equals("squint") || pose.equals("point")
-      || pose.equals("sideeye") || pose.equals("lookleft") || pose.equals("lookdown") || pose.equals("peek")) return 6; // curious
-    if (pose.equals("blink")) return 2;
-    return 0; // idle
-   }
-
    void release() {
     for (Bitmap b : pics.values()) if (b != null && !b.isRecycled()) b.recycle();
     pics.clear(); tried.clear();
-    for (int i = 0; i < stripFrames.length; i++) {
-     if (stripFrames[i] != null && !stripFrames[i].isRecycled()) stripFrames[i].recycle();
-     stripFrames[i] = null;
-    }
-    stripLoadedChar = "";
    }
+
    protected void onDraw(Canvas c) {
     if (panelHiddenForHome) return;
     int w = getWidth(), winH = getHeight();
-    boolean cleanRail = p.getBoolean("seamless", true);
     int h = Math.min(winH, 200);
     long ms = System.currentTimeMillis();
     long nowMs = now();
-    boolean classicCream = p.getBoolean("classicCream", true);
-    boolean dark = !classicCream && Rules.seamlessDark(ms, true);
-    String env = Rules.envKey(ms, !subject.isEmpty());
-    if ("study".equals(env) && dark) env = "study_night";
-    int[] pal = Rules.envPalette(env);
-
-    // Smooth fade-in alpha during FLY_TO_STRIP handoff (zero double-draw, zero pop!).
-    float stripAlpha = liveFlyOverlayActive ? Rules.clamp(liveFlyStripAlpha, 0f, 1f) : 1f;
-    if (stripAlpha <= 0.005f) {
-     c.drawColor(0, PorterDuff.Mode.CLEAR);
-     return;
-    }
-    int saveAlpha = stripAlpha < 0.995f ? c.saveLayerAlpha(0, 0, w, winH, (int) (stripAlpha * 255f)) : -1;
-
-    // Dreamy seamless lavender -> lilac -> blush-cream sky (matches Home wallpaper mood, 0 px extra height!)
-    int skyLeft  = dark ? 0xff282040 : (classicCream ? 0xffd7c8f1 : pal[0]);
-    int skyMid   = dark ? 0xff362b54 : (classicCream ? 0xffece2f8 : pal[1]);
-    int skyRight = dark ? 0xff463561 : (classicCream ? 0xfffaf0ea : pal[1]);
-    int textMain = dark ? 0xfff6efff : 0xff3b2c44;
-    int textClock = dark ? 0xffcbbde4 : 0xff6e5b86;
-    int railColor = dark ? 0xff8c72b5 : 0xffbca5de;
-
-    if (cachedStripSky == null || cachedSkyW != w || cachedSkyH != h
-      || cachedSkyL != skyLeft || cachedSkyM != skyMid || cachedSkyR != skyRight) {
-     cachedStripSky = new LinearGradient(0, 0, w, h, new int[] { skyLeft, skyMid, skyRight },
-      new float[] { 0f, 0.56f, 1f }, Shader.TileMode.CLAMP);
-     cachedSkyW = w; cachedSkyH = h; cachedSkyL = skyLeft; cachedSkyM = skyMid; cachedSkyR = skyRight;
-    }
-    ink.setShader(cachedStripSky);
-    c.drawRect(0, 0, w, h - 3, ink);
-    ink.setShader(null);
-
-    // Subtle atmospheric bokeh puffs & gently twinkling pastel sparkles (zero clutter!)
     long upMs = SystemClock.uptimeMillis();
     float tSec = (upMs - stripAnimEpoch) * 0.001f;
-    float drift = (float) Math.sin(tSec * 0.45f) * 8f;
-    ink.setColor(dark ? 0x16d7c4f6 : 0x44ffffff);
-    c.drawCircle(w * 0.24f + drift, h * 0.30f, 64f, ink);
-    ink.setColor(dark ? 0x12ffe0b8 : 0x36fff4eb);
-    c.drawCircle(w * 0.72f - drift * 0.7f, h * 0.68f, 78f, ink);
-    ink.setColor(dark ? 0x14b89ef0 : 0x30d8c2f4);
-    c.drawCircle(w * 0.90f, h * 0.24f, 46f, ink);
+    boolean classicCream = p.getBoolean("classicCream", true);
+    boolean dark = !classicCream && Rules.seamlessDark(ms, true);
+    int textMain = dark ? 0xfff6efff : 0xff3b2c44;
+    int textClock = dark ? 0xffcbbde4 : 0xff6e5b86;
 
-    float tw1 = 0.45f + 0.55f * (float) Math.abs(Math.sin(tSec * 1.4f));
-    float tw2 = 0.45f + 0.55f * (float) Math.abs(Math.sin(tSec * 1.9f + 1.3f));
-    drawSparkleReusable(c, ink, sparklePath, w - 38f, 152f, 5.5f + tw1 * 3.0f, dark ? 0x70ffe8a3 : 0x99ffffff);
-    drawSparkleReusable(c, ink, sparklePath, w - 82f, 128f, 3.8f + tw2 * 2.2f, dark ? 0x55d8b8f5 : 0x80c9b0eb);
-    drawSparkleReusable(c, ink, sparklePath, w * 0.42f, 32f, 3.2f + tw2 * 2.0f, dark ? 0x50ffe8a3 : 0x88ffffff);
-
-    // Crisp 3px lavender rail + soft 8px shadow below y = 200 (zero blurry bleed!)
-    ink.setColor(railColor);
-    c.drawRect(0, h - 3, w, h, ink);
-    if (cleanRail && winH > h) {
-     int shH = Math.min(winH, h + 8);
-     if (cachedShadow == null || cachedShH != shH || cachedDark != dark) {
-      cachedShadow = new LinearGradient(0, h, 0, shH, dark ? 0x36000000 : 0x1a3f2d56, 0x00000000, Shader.TileMode.CLAMP);
-      cachedShH = shH; cachedDark = dark;
-     }
-     ink.setShader(cachedShadow);
-     c.drawRect(0, h, w, shH, ink);
-     ink.setShader(null);
-    }
+    // Sync overall overlay alpha during FLY_TO_STRIP handoff in hardware compositing
+    float stripAlpha = liveFlyOverlayActive ? Rules.clamp(liveFlyStripAlpha, 0f, 1f) : 1f;
+    if (stripRoot != null) stripRoot.setAlpha(stripAlpha);
+    if (stripAlpha <= 0.005f) return;
 
     if (lounging && p.getBoolean("lounge", true) && text.isEmpty()) {
      int idx = (int) ((nowMs / 195L) % 6L);
@@ -2266,7 +2161,6 @@ public class Main extends Activity {
       dest.set(-8, topY, w + 8, Math.min(winH, topY + 248));
       ink.setColor(0xffffffff);
       c.drawBitmap(lb, null, dest, ink);
-      if (saveAlpha != -1) c.restoreToCount(saveAlpha);
       postInvalidateDelayed(195);
       return;
      }
@@ -2275,58 +2169,33 @@ public class Main extends Activity {
     slot.compute(w, h, p.getInt("size", 98), p.getInt("x", 4), p.getInt("y", 100));
     boolean onLeft = slot.cx <= w * 0.5f;
     boolean nap = pose.equals("nap");
-    float settleT = liveFlyOverlayActive ? Rules.easeOutBack(Rules.clamp((stripAlpha - 0.1f) / 0.9f, 0f, 1f)) : 1f;
-    float slideY = (1f - settleT) * 18f;
+    float anchorX = onLeft ? 132f : (w - 132f);
 
-    // Fluid 30 fps seamless peeking bust (NO circle badge! Shoulders bleed flush into rail!)
-    ensureStripFrames(activeCharacterId(Stage.this));
-    int sIdx = pickFluidStripFrame(upMs);
-    Bitmap liveBm = (sIdx >= 0 && sIdx < stripFrames.length) ? stripFrames[sIdx] : null;
-    if (liveBm == null) liveBm = stripFrames[0];
-
-    boolean talking = upMs < stripSpeakUntilMs && p.getBoolean("lipSync", true);
-    float breathRate = nap ? 1.35f : (talking ? 4.8f : 2.1f);
-    float breath = (float) Math.sin(tSec * breathRate);
-    float swayDeg = (float) Math.sin(tSec * (talking ? 3.1f : 0.95f)) * (nap ? 1.2f : (talking ? 2.6f : 1.7f));
-    float bounceAge = (upMs - stripBounceAt) * 0.001f;
-    float bounce = (bounceAge >= 0f && bounceAge < 0.36f)
-     ? (float) (Math.sin(bounceAge / 0.36f * Math.PI) * Math.exp(-bounceAge * 4.5f) * 5.0f) : 0f;
-    float squashX = 1f - breath * 0.012f + bounce * 0.005f;
-    float squashY = 1f + breath * 0.018f - bounce * 0.004f;
-
-    float bmW = 264f; // 300x220 aspect -> 264x194 fits crisp inside y=0..200 with airy hair room!
-    float bmH = (liveBm != null && liveBm.getWidth() > 0) ? (bmW * liveBm.getHeight() / liveBm.getWidth()) : 194f;
-    float anchorX = onLeft ? 128f : (w - 128f);
-
-    // Soft feathered RadialGradient glow behind head (zero visible circle/oval edge!)
-    if (cachedStripGlow == null || cachedGlowX != anchorX || cachedGlowDark != dark) {
-     cachedStripGlow = new RadialGradient(anchorX, h * 0.56f, 128f,
-      dark ? 0x36dfd0fa : 0x70ffffff, 0x00ffffff, Shader.TileMode.CLAMP);
-     cachedGlowX = anchorX; cachedGlowDark = dark;
+    // Move live 3D TextureView cleanly if user changed side (left <-> right)
+    if (stripGl != null && onLeft != stripLastOnLeft) {
+     stripLastOnLeft = onLeft;
+     FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) stripGl.getLayoutParams();
+     if (lp != null) {
+      lp.gravity = Gravity.TOP | (onLeft ? Gravity.LEFT : Gravity.RIGHT);
+      stripGl.setLayoutParams(lp);
+     }
     }
-    ink.setShader(cachedStripGlow);
-    c.drawRect(Math.max(0f, anchorX - 135f), 0f, Math.min(w, anchorX + 135f), h - 3, ink);
-    ink.setShader(null);
 
-    // Clip to strip height so shoulders/hair stay perfectly flush at y = h - 3!
-    c.save();
-    c.clipRect(0, 0, w, h - 3);
-    c.translate(anchorX, (h + 2f) + slideY - bounce * 0.6f);
-    c.rotate(nap ? (onLeft ? -8f : 8f) + swayDeg * 0.4f : swayDeg);
-    c.scale((onLeft ? 1f : -1f) * squashX * (0.92f + 0.08f * settleT), squashY * (0.92f + 0.08f * settleT));
-    dest.set(-bmW * 0.5f, -bmH, bmW * 0.5f, 4f);
-    if (liveBm != null) {
-     ink.setColor(0xffffffff);
-     c.drawBitmap(liveBm, null, dest, ink);
-    } else {
-     Bitmap fallback = pic(pose); if (fallback == null) fallback = pic("idle");
-     if (fallback != null) { ink.setColor(0xffffffff); c.drawBitmap(fallback, null, dest, ink); }
+    // Drive REAL LIVE 3D PerchGlScene (zero snapping, smooth NLERP + 5-vowel lip-sync + 3D spring hair!)
+    String curText = text == null ? "" : text;
+    boolean textChanged = !curText.equals(stripLastText);
+    boolean poseChanged = !pose.equals(stripLastPose);
+    if (textChanged) { stripLastText = curText; stripBounceAt = upMs; }
+    if (poseChanged) { stripLastPose = pose; stripBounceAt = upMs; }
+    if (stripGl != null) {
+     stripGl.syncState(activeCharacterId(Stage.this), pose, curText, !onLeft, p.getBoolean("lipSync", true), textChanged, poseChanged);
+     stripGl.setActive(!panelHiddenForHome && !lounging);
     }
-    c.restore();
 
-    // Expressive vector anime emotion doodle beside her head (zero emoji bloat!)
-    float dX = onLeft ? (anchorX + 82f) : (anchorX - 82f);
+    // Expressive vector anime emotion doodle beside her live 3D head
+    float dX = onLeft ? (anchorX + 94f) : (anchorX - 94f);
     float dBob = (float) Math.sin(tSec * 2.6f) * 3.5f;
+    float tw1 = 0.45f + 0.55f * (float) Math.abs(Math.sin(tSec * 1.4f));
     if (nap) {
      ink.setTypeface(Typeface.DEFAULT_BOLD); ink.setTextAlign(Paint.Align.CENTER);
      ink.setColor(dark ? 0xffdfd4f7 : 0xff7b63a3);
@@ -2354,11 +2223,6 @@ public class Main extends Activity {
      drawSparkleReusable(c, ink, sparklePath, dX, 48f + dBob, 5.5f + tw1 * 2f, dark ? 0x99e0cdf8 : 0xccffffff);
     }
 
-    // Schedule silky 33 ms (~30 fps) animation while visible; pauses completely at 0.0% CPU when hidden!
-    if (!panelHiddenForHome && stripAlpha > 0.02f) {
-     postInvalidateDelayed(33L);
-    }
-
     // Quiet corner clock at top-right (or top-left when mirrored)
     if (p.getBoolean("cornerClock", true)) {
      ink.setTypeface(Typeface.DEFAULT_BOLD);
@@ -2367,29 +2231,32 @@ public class Main extends Activity {
      c.drawText(Rules.clock(ms), onLeft ? (w - 18f) : 18f, 29f, ink);
     }
 
-    // When idle: pure serene peeking scene (NO empty box or dots!)
-    if (text.isEmpty()) {
-     if (saveAlpha != -1) c.restoreToCount(saveAlpha);
-     return;
+    // Schedule lightweight background + doodle refresh (0.0% CPU pause when hidden!)
+    if (!panelHiddenForHome && stripAlpha > 0.02f) {
+     if (stripBg != null) stripBg.invalidate();
+     postInvalidateDelayed(33L);
     }
 
+    // When idle: pure serene 3D peeking scene (NO empty box or dots!)
+    if (curText.isEmpty()) return;
+
     // Cute frosted-white speech bubble pill with pointer tail aiming straight at her cheek!
-    float areaL = onLeft ? 256f : 18f;
-    float areaR = onLeft ? (w - 18f) : (w - 256f);
+    float areaL = onLeft ? 268f : 18f;
+    float areaR = onLeft ? (w - 18f) : (w - 268f);
     float maxBubW = areaR - areaL;
-    float padX = 26f, padY = 18f;
+    float padX = 26f;
     ink.setTypeface(Typeface.DEFAULT_BOLD);
     ink.setTextAlign(Paint.Align.CENTER);
     ink.setTextSize(25f);
 
-    String line1 = text, line2 = null;
-    float textW = ink.measureText(text);
+    String line1 = curText, line2 = null;
+    float textW = ink.measureText(curText);
     if (textW > maxBubW - padX * 2f) {
-     int split = text.length() / 2, at = text.lastIndexOf(' ', split);
-     if (at < split / 2) at = text.indexOf(' ', split);
-     if (at <= 0 || at >= text.length() - 1) at = split;
-     line1 = text.substring(0, at).trim();
-     line2 = text.substring(at).trim();
+     int split = curText.length() / 2, at = curText.lastIndexOf(' ', split);
+     if (at < split / 2) at = curText.indexOf(' ', split);
+     if (at <= 0 || at >= curText.length() - 1) at = split;
+     line1 = curText.substring(0, at).trim();
+     line2 = curText.substring(at).trim();
      float mMax = Math.max(ink.measureText(line1), ink.measureText(line2));
      float fitSz = Math.min(24f, 25f * (maxBubW - padX * 2f) / Math.max(1f, mMax));
      ink.setTextSize(fitSz);
@@ -2401,6 +2268,7 @@ public class Main extends Activity {
                         : Math.max(areaL, areaR - bubW - Math.max(0f, (maxBubW - bubW) * 0.22f));
     float bubT = (h - bubH) * 0.5f + 12f;
     float bubR = bubL + bubW, bubB = bubT + bubH;
+    float bounceAge = (upMs - stripBounceAt) * 0.001f;
     float popScale = (bounceAge >= 0f && bounceAge < 0.26f)
      ? (0.90f + 0.10f * Rules.easeOutBack(bounceAge / 0.26f)) : 1f;
 
@@ -2410,12 +2278,10 @@ public class Main extends Activity {
     c.scale(popScale, popScale);
     c.translate(-bCx, -bCy);
 
-    // Ultra-soft bubble drop shadow
     stripBubbleRect.set(bubL, bubT + 4f, bubR, bubB + 4f);
     ink.setColor(dark ? 0x33000000 : 0x163f2d56);
     c.drawRoundRect(stripBubbleRect, 34f, 34f, ink);
 
-    // Pointer tail toward Perch's cheek
     float tailY = bubT + bubH * 0.56f;
     sparklePath.reset();
     if (onLeft) {
@@ -2429,7 +2295,6 @@ public class Main extends Activity {
     }
     sparklePath.close();
 
-    // Frosted warm-white fill + subtle lavender rim
     int bubFill = dark ? 0xd63e3158 : 0xecffffff;
     int bubRim = dark ? 0x77b9a2dc : 0x77c8b4e4;
     stripBubbleRect.set(bubL, bubT, bubR, bubB);
@@ -2441,7 +2306,6 @@ public class Main extends Activity {
     stripStroke.setColor(bubRim);
     c.drawRoundRect(stripBubbleRect, 34f, 34f, stripStroke);
 
-    // Crisp plum dialogue text centered inside pill
     ink.setColor(textMain);
     if (line2 == null) {
      c.drawText(line1, bCx, bCy + ink.getTextSize() * 0.34f, ink);
@@ -2451,7 +2315,193 @@ public class Main extends Activity {
      c.drawText(line2, bCx, bCy + lh * 0.82f + 2f, ink);
     }
     c.restore();
-    if (saveAlpha != -1) c.restoreToCount(saveAlpha);
+   }
+  }
+
+  // Layer 0: dreamy lavender -> lilac -> blush-cream sky gradient + bokeh + sparkles + feathered glow + rail
+  class StripBgView extends View {
+   final Paint ink = new Paint(3);
+   final Path sparklePath = new Path();
+   final Rules.StripSlot slot = new Rules.StripSlot();
+   LinearGradient cachedSky, cachedShadow;
+   RadialGradient cachedGlow;
+   int cachedW = -1, cachedH = -1, cachedL = 0, cachedM = 0, cachedR = 0, cachedShH = -1;
+   float cachedGlowX = -1f;
+   boolean cachedDark = false, cachedGlowDark = false;
+   final long epoch = SystemClock.uptimeMillis();
+
+   StripBgView() { super(Stage.this); }
+
+   @Override protected void onDraw(Canvas c) {
+    if (panelHiddenForHome) return;
+    int w = getWidth(), winH = getHeight();
+    int h = Math.min(winH, 200);
+    if (w <= 0 || h <= 0) return;
+    long ms = System.currentTimeMillis();
+    float tSec = (SystemClock.uptimeMillis() - epoch) * 0.001f;
+    boolean cleanRail = p.getBoolean("seamless", true);
+    boolean classicCream = p.getBoolean("classicCream", true);
+    boolean dark = !classicCream && Rules.seamlessDark(ms, true);
+    String env = Rules.envKey(ms, !subject.isEmpty());
+    if ("study".equals(env) && dark) env = "study_night";
+    int[] pal = Rules.envPalette(env);
+
+    int skyLeft  = dark ? 0xff282040 : (classicCream ? 0xffd7c8f1 : pal[0]);
+    int skyMid   = dark ? 0xff362b54 : (classicCream ? 0xffece2f8 : pal[1]);
+    int skyRight = dark ? 0xff463561 : (classicCream ? 0xfffaf0ea : pal[1]);
+    int railColor = dark ? 0xff8c72b5 : 0xffbca5de;
+
+    if (cachedSky == null || cachedW != w || cachedH != h || cachedL != skyLeft || cachedM != skyMid || cachedR != skyRight) {
+     cachedSky = new LinearGradient(0, 0, w, h, new int[] { skyLeft, skyMid, skyRight },
+      new float[] { 0f, 0.56f, 1f }, Shader.TileMode.CLAMP);
+     cachedW = w; cachedH = h; cachedL = skyLeft; cachedM = skyMid; cachedR = skyRight;
+    }
+    ink.setShader(cachedSky);
+    c.drawRect(0, 0, w, h - 3, ink);
+    ink.setShader(null);
+
+    float drift = (float) Math.sin(tSec * 0.45f) * 8f;
+    ink.setColor(dark ? 0x16d7c4f6 : 0x44ffffff);
+    c.drawCircle(w * 0.24f + drift, h * 0.30f, 64f, ink);
+    ink.setColor(dark ? 0x12ffe0b8 : 0x36fff4eb);
+    c.drawCircle(w * 0.72f - drift * 0.7f, h * 0.68f, 78f, ink);
+    ink.setColor(dark ? 0x14b89ef0 : 0x30d8c2f4);
+    c.drawCircle(w * 0.90f, h * 0.24f, 46f, ink);
+
+    float tw1 = 0.45f + 0.55f * (float) Math.abs(Math.sin(tSec * 1.4f));
+    float tw2 = 0.45f + 0.55f * (float) Math.abs(Math.sin(tSec * 1.9f + 1.3f));
+    drawSparkleReusable(c, ink, sparklePath, w - 38f, 152f, 5.5f + tw1 * 3.0f, dark ? 0x70ffe8a3 : 0x99ffffff);
+    drawSparkleReusable(c, ink, sparklePath, w - 82f, 128f, 3.8f + tw2 * 2.2f, dark ? 0x55d8b8f5 : 0x80c9b0eb);
+    drawSparkleReusable(c, ink, sparklePath, w * 0.42f, 32f, 3.2f + tw2 * 2.0f, dark ? 0x50ffe8a3 : 0x88ffffff);
+
+    slot.compute(w, h, p.getInt("size", 98), p.getInt("x", 4), p.getInt("y", 100));
+    float anchorX = slot.cx <= w * 0.5f ? 132f : (w - 132f);
+    if (cachedGlow == null || cachedGlowX != anchorX || cachedGlowDark != dark) {
+     cachedGlow = new RadialGradient(anchorX, h * 0.56f, 128f,
+      dark ? 0x36dfd0fa : 0x70ffffff, 0x00ffffff, Shader.TileMode.CLAMP);
+     cachedGlowX = anchorX; cachedGlowDark = dark;
+    }
+    ink.setShader(cachedGlow);
+    c.drawRect(Math.max(0f, anchorX - 135f), 0f, Math.min(w, anchorX + 135f), h - 3, ink);
+    ink.setShader(null);
+
+    ink.setColor(railColor);
+    c.drawRect(0, h - 3, w, h, ink);
+    if (cleanRail && winH > h) {
+     int shH = Math.min(winH, h + 8);
+     if (cachedShadow == null || cachedShH != shH || cachedDark != dark) {
+      cachedShadow = new LinearGradient(0, h, 0, shH, dark ? 0x36000000 : 0x1a3f2d56, 0x00000000, Shader.TileMode.CLAMP);
+      cachedShH = shH; cachedDark = dark;
+     }
+     ink.setShader(cachedShadow);
+     c.drawRect(0, h, w, shH, ink);
+     ink.setShader(null);
+    }
+   }
+  }
+
+  // Layer 1: REAL LIVE 3D OpenGL ES 2.0 bust (TextureView + GlHost + PerchGlScene stripBustMode)!
+  // Zero 2D PNG swaps, smooth NLERP moods, continuous 5-vowel lip-sync, 3D hair springs, 0% CPU when hidden.
+  class StripGlView extends TextureView implements TextureView.SurfaceTextureListener, GlHost.Callbacks {
+   final GlHost gl;
+   final PerchGlScene scene;
+   volatile boolean active = false;
+   long boostUntilMs = 0L;
+   String lastChar = "";
+   String lastMappedPose = "";
+
+   StripGlView(Context ctx) {
+    super(ctx);
+    setOpaque(false);
+    setSurfaceTextureListener(this);
+    scene = new PerchGlScene(ctx);
+    scene.setStripBustMode(true);
+    scene.setDrawBackdrop(false);
+    scene.setEnergy(0.72f);
+    lastChar = activeCharacterId(Stage.this);
+    scene.setCharacter(lastChar);
+    gl = new GlHost("PerchStripGL", android.os.Process.THREAD_PRIORITY_DISPLAY, true, this);
+    gl.setMinFrameIntervalNs(31_000_000L);
+   }
+
+   void syncState(String charId, String rawPose, String msg, boolean mirrorX, boolean lipSyncOn,
+                  boolean textChanged, boolean poseChanged) {
+    if (!charId.equals(lastChar)) {
+     lastChar = charId;
+     scene.setCharacter(charId);
+     boostUntilMs = SystemClock.uptimeMillis() + 1800L;
+    }
+    scene.setStripMirrorX(mirrorX);
+    scene.setLipSyncEnabled(lipSyncOn);
+    String mapped = mapStripPose(rawPose);
+    if (mapped != null && !mapped.equals(lastMappedPose)) {
+     lastMappedPose = mapped;
+     scene.setPose(mapped);
+     boostUntilMs = SystemClock.uptimeMillis() + 1600L;
+    }
+    if (textChanged && msg != null && !msg.isEmpty() && lipSyncOn && !"nap".equals(lastMappedPose)) {
+     scene.speak(msg);
+     boostUntilMs = SystemClock.uptimeMillis() + Math.min(4200L, 1200L + msg.length() * 68L);
+    }
+    // 60 fps during active speech / expression glides, calm 30 fps otherwise!
+    boolean boost = SystemClock.uptimeMillis() < boostUntilMs || scene.isSpeaking();
+    gl.setMinFrameIntervalNs(boost ? 0L : 31_000_000L);
+   }
+
+   // Ignore "blink" (let PerchGlRig's organic double-blink run uninterrupted!) and keep bust framing clean!
+   private String mapStripPose(String raw) {
+    if (raw == null || raw.isEmpty()) return "idle";
+    String r = raw.toLowerCase(Locale.US);
+    if (r.equals("blink")) return null;
+    if (r.equals("happy") || r.equals("cheer") || r.equals("excited") || r.equals("laugh") || r.equals("proud")
+      || r.equals("wave") || r.equals("wave2") || r.equals("dance") || r.equals("doublepeace") || r.equals("peace")
+      || r.equals("rumba") || r.equals("hiphop") || r.equals("fly")) return "idle"; // warm smile + head motion, zero wild arm clipping!
+    if (r.equals("think") || r.equals("confused") || r.equals("squint") || r.equals("point")
+      || r.equals("sideeye") || r.equals("lookleft") || r.equals("lookdown") || r.equals("peek")) return r;
+    if (r.equals("nap") || r.equals("doze") || r.equals("yawn")) return "nap";
+    if (r.equals("angry") || r.equals("pout") || r.equals("wink") || r.equals("wow") || r.equals("surprised")
+      || r.equals("letdown") || r.equals("shy") || r.equals("blush") || r.equals("smug")) return r;
+    return "idle";
+   }
+
+   void setActive(boolean on) {
+    if (active == on) return;
+    active = on;
+    setVisibility(on ? View.VISIBLE : View.INVISIBLE);
+    if (on) gl.resume();
+    else gl.pause();
+   }
+
+   void release() {
+    active = false;
+    setSurfaceTextureListener(null);
+    gl.release();
+   }
+
+   @Override public void onSurfaceTextureAvailable(SurfaceTexture st, int w, int h) {
+    gl.setSurfaceTexture(st, Math.max(1, w), Math.max(1, h));
+    if (active) gl.resume();
+   }
+   @Override public void onSurfaceTextureSizeChanged(SurfaceTexture st, int w, int h) {
+    gl.setSurfaceTexture(st, Math.max(1, w), Math.max(1, h));
+   }
+   @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture st) {
+    gl.surfaceDestroyed();
+    return true;
+   }
+   @Override public void onSurfaceTextureUpdated(SurfaceTexture st) {}
+
+   @Override public void onGlCreated(int width, int height) {
+    scene.onSurfaceCreated(width, height);
+   }
+   @Override public void onGlResized(int width, int height) {
+    scene.onSurfaceChanged(width, height);
+   }
+   @Override public void onGlFrame(float dtSec, float timeSec) {
+    scene.onFrame(dtSec, timeSec);
+   }
+   @Override public void onGlDestroyed() {
+    scene.onDestroy();
    }
   }
  }

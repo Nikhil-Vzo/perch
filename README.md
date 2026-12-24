@@ -11,7 +11,7 @@
 [![Release](https://img.shields.io/github/v/release/Nikhil-Vzo/perch?style=for-the-badge&color=B59ACE&labelColor=3B2C44)](https://github.com/Nikhil-Vzo/perch/releases/latest)
 [![Unit Tests](https://img.shields.io/github/actions/workflow/status/Nikhil-Vzo/perch/check.yml?branch=main&style=for-the-badge&label=18%2C089%20TESTS&color=8EC5A2&labelColor=3B2C44)](https://github.com/Nikhil-Vzo/perch/actions)
 [![License: MIT](https://img.shields.io/badge/License-MIT-F5CC6A?style=for-the-badge&labelColor=3B2C44)](LICENSE)
-[![APK Size](https://img.shields.io/badge/APK-5.4%20MB%20(2%20Models)-DFD3EF?style=for-the-badge&labelColor=3B2C44)](https://github.com/Nikhil-Vzo/perch/releases/latest)
+[![APK Size](https://img.shields.io/badge/APK-4.8%20MB%20(2%20Models)-DFD3EF?style=for-the-badge&labelColor=3B2C44)](https://github.com/Nikhil-Vzo/perch/releases/latest)
 [![OpenGL ES 2.0](https://img.shields.io/badge/OpenGL%20ES-2.0%20Pure%20Java-FFF6E3?style=for-the-badge&labelColor=3B2C44)](docs/ARCHITECTURE.md)
 [![Stars](https://img.shields.io/github/stars/Nikhil-Vzo/perch?style=for-the-badge&color=F5CC6A&labelColor=3B2C44)](https://github.com/Nikhil-Vzo/perch/stargazers)
 
@@ -38,7 +38,7 @@
 | **⚡ 0.0% Idle CPU** | Wallpaper-Engine-style pause when hidden, inside apps, or screen off. Adaptive `60 / 30 fps` pacing keeps a 2 GB RAM phone cool and responsive. |
 | **🎨 Dynamic Day / Night / Study Worlds** | Warm cream morning, sunlit afternoon, lavender twilight, starry night sky with crescent moon, rolling bokeh hills, and subtle grounded contact shadows. |
 | **🔒 Privacy-First & Offline** | **Zero `INTERNET` permission.** Notification listener reads only app + sender name (never message bodies). Typing pulse reads only keystroke timing in RAM — skips passwords & banking apps. |
-| **💬 Seamless Peeking Top Bar** | Zero circle cutout inside `y = 0..200 px` — `16` angled `300×220` bust frames peeking over a dreamy lavender-cream sky with bokeh, feathered glow, frosted speech bubble pill + tail, vector doodles (`?`, `♡`, `zZ`), double-blinks, lip-sync, and `0.0%` CPU pause. |
+| **💬 Live 3D Top Bar** | Real OpenGL ES 2.0 3D `TextureView` inside `y = 0..200 px` — true 3D depth, continuous NLERP expressions, 5-vowel lip-sync, 3D hair springs, frosted speech bubble pill + tail, vector doodles (`?`, `♡`, `zZ`), adaptive `60/30 fps`, and `0.0%` CPU pause. |
 | **🧪 18,089 Offline Unit Tests** | Pure-Java deterministic rule, transition, physics, and safety checks runnable in CI with zero emulator required. |
 
 ---
@@ -112,9 +112,9 @@ All screenshots below are **unedited captures from a real Realme C2 (2 GB RAM, A
 
 ## 📊 Why Perch vs Typical 3D Companions
 
-| Metric | Typical Unity / Godot Pet | **Perch v3.8 (Pure Java + GLES 2.0)** |
+| Metric | Typical Unity / Godot Pet | **Perch v3.9 (Pure Java + GLES 2.0)** |
 | :--- | :---: | :---: |
-| **APK Size** | 65–140 MB | **5.4 MB** *(includes 2 full 3D models + 12 typing + 16 peeking top-bar frames!)* |
+| **APK Size** | 65–140 MB | **4.8 MB** *(includes 2 full 3D models + live 3D top bar + 12 typing frames!)* |
 | **Memory (PSS)** | 220–500 MB | **~23–53 MB** |
 | **Native `.so` ABI Risk** | `arm64-v8a` / `armeabi-v7a` bloat | **Zero native `.so` binaries** |
 | **Network Permissions** | Often required / analytics | **None (100% offline)** |
@@ -126,8 +126,8 @@ All screenshots below are **unedited captures from a real Realme C2 (2 GB RAM, A
 ## 🚀 Quick Start
 
 ### Option 1 — Install the Release APK (Fastest)
-1. Download `Perch-3.8.apk` from [**Releases**](https://github.com/Nikhil-Vzo/perch/releases/latest).
-2. Install via `adb install -r Perch-3.8.apk` (or tap the APK on your phone, Android 9+).
+1. Download `Perch-3.9.apk` from [**Releases**](https://github.com/Nikhil-Vzo/perch/releases/latest).
+2. Install via `adb install -r Perch-3.9.apk` (or tap the APK on your phone, Android 9+).
 3. Open **Perch** → grant **Display over other apps** → tap **Set Home Wallpaper** → pick **Perch Seamless Home**.
 4. *(Optional)* Grant **Usage Access** for app-aware reactions, **Notification Access** for sender-name greetings, or **Typing Access** for instant keystroke-synced hand taps.
 

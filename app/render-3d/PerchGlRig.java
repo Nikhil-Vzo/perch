@@ -138,6 +138,9 @@ final class PerchGlRig {
     void setEnergy(float mult) { energyMult = clamp(mult, 0.4f, 1.6f); }
     void setLipSyncEnabled(boolean on) { lipSyncEnabled = on; if (!on) speakRemaining = 0f; }
     boolean isSpeaking() { return lipSyncEnabled && speakRemaining > 0.01f; }
+    float getHeadWorldX() { return bodyWorld[B_HEAD * 3]; }
+    float getHeadWorldY() { return bodyWorld[B_HEAD * 3 + 1]; }
+    float getHeadWorldZ() { return bodyWorld[B_HEAD * 3 + 2]; }
     void speak(float durationSec, int seed) {
         if (!lipSyncEnabled) return;
         speakRemaining = clamp(durationSec, 0.4f, 6.0f);
@@ -883,9 +886,9 @@ final class PerchGlRig {
         if (dt > 0.05f) dt = 0.05f;
         if (dt < 0f) dt = 0f;
 
-        float poseLerp = 1f - (float) Math.exp(-9.0f * dt);
-        float handLerp = 1f - (float) Math.exp(-12.0f * dt);
-        float morphLerp = 1f - (float) Math.exp(-14f * dt);
+        float poseLerp = 1f - (float) Math.exp(-7.5f * dt);
+        float handLerp = 1f - (float) Math.exp(-11.0f * dt);
+        float morphLerp = 1f - (float) Math.exp(-9.5f * dt);
 
         for (int i = 0; i < curRot.length; i++) curRot[i] += (tgtRot[i] - curRot[i]) * poseLerp;
         for (int i = 0; i < bodyBoneCount; i++) nlerpQ(curBodyQ, tgtBodyQ, i * 4, poseLerp);

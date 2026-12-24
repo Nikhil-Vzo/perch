@@ -1,5 +1,10 @@
 # Changelog
 
+## v3.9 (2026-12-25) — Real Live 3D Top Bar (`4.79 MB` APK)
+- **Replaced 2D PNG swaps with a real live 3D OpenGL ES 2.0 `TextureView` (`StripGlView`):** Uses a 3-layer hardware-composited `FrameLayout` (`StripBgView` sky + `StripGlView` live `PerchGlRig` + `Stage.Panel` frosted speech bubble & vector doodles) inside the exact same `y = 0..200 px` budget.
+- **Zero sudden snaps or choppy lip-sync:** Continuous NLERP pose damping (`7.5`), smooth morph blending (`9.5`), continuous 5-vowel sinusoidal lip-sync (`aa/ih/ou/ee/oh`), real 12-strand 3D hair springs, full 30-finger articulated hands, live 3/4 parallax sway, adaptive **60 fps** speech / **30 fps** idle pacing, and `0.0%` CPU pause when hidden.
+- **652 KB smaller APK (`5.03 MB` / `4.79 MiB`):** Removed all `16` obsolete `strip_*.png` files from `assets/` and added `SurfaceTexture` support to `GlHost.java`.
+
 ## v3.8 (2026-12-25) — Seamless Peeking Top Bar (`0 px` Extra Height)
 - **Replaced circular badge with seamless peeking companion:** Re-rendered `16` wider `300×220` angled 2× supersampled cel-shaded bust frames (`8` per character) whose shoulders bleed flush into the crisp `3 px` bottom rail inside the exact same `y = 0..200 px` budget.
 - **Dreamy atmospheric sky & feathered glow:** Multi-stop lavender → lilac → warm blush-cream gradient (with dark twilight variant), drifting soft bokeh puffs, twinkling 4-point sparkles, and cached feathered `RadialGradient` glow behind Perch's head.

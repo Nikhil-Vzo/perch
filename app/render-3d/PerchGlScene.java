@@ -60,6 +60,8 @@ public final class PerchGlScene {
     private volatile float pendingSpeakDur = 0f;
     private volatile int pendingSpeakSeed = 0;
     private volatile boolean drawBackdrop = true;
+    private volatile boolean stripBustMode = false;
+    private volatile boolean stripMirrorX = false;
     private volatile boolean tapPending = false;
     private volatile boolean landPending = false;
     private volatile boolean blinkPending = false;
@@ -240,6 +242,15 @@ public final class PerchGlScene {
         drawBackdrop = draw;
     }
 
+    public void setStripBustMode(boolean on) {
+        stripBustMode = on;
+        if (on) drawBackdrop = false;
+    }
+
+    public void setStripMirrorX(boolean mirror) {
+        stripMirrorX = mirror;
+    }
+
     public void setTopScrim(float scrim) {
         topScrim = clamp(scrim, 0f, 0.65f);
     }
@@ -305,23 +316,29 @@ public final class PerchGlScene {
         try {
             progChar = PerchGlShaders.link(PerchGlShaders.CHAR_VS, PerchGlShaders.CHAR_FS);
             progOutline = PerchGlShaders.link(PerchGlShaders.OUTLINE_VS, PerchGlShaders.OUTLINE_FS);
-            progSky = PerchGlShaders.link(PerchGlShaders.SKY_VS, PerchGlShaders.SKY_FS);
-            progQuad = PerchGlShaders.link(PerchGlShaders.QUAD_VS, PerchGlShaders.QUAD_FS);
+            if (!stripBustMode) {
+                progSky = PerchGlShaders.link(PerchGlShaders.SKY_VS, PerchGlShaders.SKY_FS);
+                progQuad = PerchGlShaders.link(PerchGlShaders.QUAD_VS, PerchGlShaders.QUAD_FS);
+            }
             lookupLocations();
 
-            texSparkle = createSparkleTexture();
+            if (!stripBustMode) {
+                texSparkle = createSparkleTexture();
+            }
             loadCharacterAssets(pendingCharacter);
 
-            int[] tmp = new int[2];
-            GLES20.glGenBuffers(2, tmp, 0);
-            skyVbo = tmp[0];
-            quadVbo = tmp[1];
-            float[] fullTri = { -1f, -1f, 3f, -1f, -1f, 3f };
-            FloatBuffer sb = ByteBuffer.allocateDirect(fullTri.length * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
-            sb.put(fullTri).position(0);
-            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, skyVbo);
-            GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, fullTri.length * 4, sb, GLES20.GL_STATIC_DRAW);
-            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
+            if (!stripBustMode) {
+                int[] tmp = new int[2];
+                GLES20.glGenBuffers(2, tmp, 0);
+                skyVbo = tmp[0];
+                quadVbo = tmp[1];
+                float[] fullTri = { -1f, -1f, 3f, -1f, -1f, 3f };
+                FloatBuffer sb = ByteBuffer.allocateDirect(fullTri.length * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+                sb.put(fullTri).position(0);
+                GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, skyVbo);
+                GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, fullTri.length * 4, sb, GLES20.GL_STATIC_DRAW);
+                GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
+            }
 
             Matrix.setLookAtM(viewMat, 0, 0f, 0f, 4.2f, 0f, 0f, 0f, 0f, 1f, 0f);
             onSurfaceChanged(viewW, viewH);
@@ -340,7 +357,7 @@ public final class PerchGlScene {
         viewH = Math.max(1, height);
         GLES20.glViewport(0, 0, viewW, viewH);
         float aspect = (float) viewW / (float) viewH;
-        Matrix.perspectiveM(projMat, 0, 30f, aspect, 0.5f, 20f);
+        Matrix.perspectiveM(projMat, 0, stripBustMode ? 25f : 30f, aspect, stripBustMode ? 0.15f : 0.5f, 20f);
     }
 
     public void onDestroy() {
@@ -529,31 +546,57 @@ public final class PerchGlScene {
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
         }
 
-        // 5. Build Model-View-Projection matrix (camera at Z=4.2, fovY=30 deg)
+        // 5. Build Model-View-Projection matrix
         float aspect = (float) viewW / (float) viewH;
-        float halfSpanY = 4.2f * (float) Math.tan(Math.toRadians(15.0)); // 1.1254
-        float modelH = Math.max(1.0f, rig.maxY - rig.minY);
-        float scale = (hs * 2f * halfSpanY) / modelH;
-        float worldX = (cx - 0.5f) * 2f * halfSpanY * aspect;
-        float worldFootY = (0.5f - by) * 2f * halfSpanY;
-        float centerOffY = scale * modelH * 0.5f;
+        if (stripBustMode) {
+            // Real 3D peeking bust camera: tight crown-to-shoulders flush to bottom edge,
+            // cozy 3/4 turn toward speech bubble + gentle live parallax sway!
+            float hx = rig.getHeadWorldX();
+            float hy = rig.getHeadWorldY();
+            float hz = rig.getHeadWorldZ();
+            float tgtY = hy + 0.048f;
+            float camX = hx + (stripMirrorX ? -0.02f : 0.02f);
+            float camZ = hz + 1.08f;
+            Matrix.setLookAtM(viewMat, 0, camX, tgtY + 0.01f, camZ, hx, tgtY, hz, 0f, 1f, 0f);
+            float peekYawDeg = (stripMirrorX ? -11f : 11f) + (float) Math.sin(timeSec * 0.72f) * 3.8f;
+            float peekRollDeg = (stripMirrorX ? -3.5f : 3.5f) + (float) Math.sin(timeSec * 0.55f + 0.9f) * 1.4f;
+            float peekPitchDeg = (float) Math.sin(timeSec * 0.95f) * 1.6f;
+            Matrix.setIdentityM(modelMat, 0);
+            Matrix.translateM(modelMat, 0, hx, hy, hz);
+            Matrix.rotateM(modelMat, 0, peekRollDeg, 0f, 0f, 1f);
+            Matrix.rotateM(modelMat, 0, peekYawDeg, 0f, 1f, 0f);
+            Matrix.rotateM(modelMat, 0, peekPitchDeg, 1f, 0f, 0f);
+            Matrix.translateM(modelMat, 0, -hx, -hy, -hz);
+            modelRot3[0] = modelMat[0]; modelRot3[1] = modelMat[1]; modelRot3[2] = modelMat[2];
+            modelRot3[3] = modelMat[4]; modelRot3[4] = modelMat[5]; modelRot3[5] = modelMat[6];
+            modelRot3[6] = modelMat[8]; modelRot3[7] = modelMat[9]; modelRot3[8] = modelMat[10];
+            Matrix.multiplyMM(tmpMat, 0, viewMat, 0, modelMat, 0);
+            Matrix.multiplyMM(mvpMat, 0, projMat, 0, tmpMat, 0);
+        } else {
+            float halfSpanY = 4.2f * (float) Math.tan(Math.toRadians(15.0)); // 1.1254
+            float modelH = Math.max(1.0f, rig.maxY - rig.minY);
+            float scale = (hs * 2f * halfSpanY) / modelH;
+            float worldX = (cx - 0.5f) * 2f * halfSpanY * aspect;
+            float worldFootY = (0.5f - by) * 2f * halfSpanY;
+            float centerOffY = scale * modelH * 0.5f;
 
-        Matrix.setIdentityM(modelMat, 0);
-        Matrix.translateM(modelMat, 0, worldX, worldFootY + centerOffY, 0f);
-        Matrix.rotateM(modelMat, 0, (float) Math.toDegrees(bank), 0f, 0f, 1f);
-        Matrix.rotateM(modelMat, 0, (float) Math.toDegrees(pitch), 1f, 0f, 0f);
-        Matrix.rotateM(modelMat, 0, (float) Math.toDegrees(yaw), 0f, 1f, 0f);
-        Matrix.translateM(modelMat, 0, 0f, -centerOffY, 0f);
-        Matrix.scaleM(modelMat, 0, scale, scale, scale);
+            Matrix.setIdentityM(modelMat, 0);
+            Matrix.translateM(modelMat, 0, worldX, worldFootY + centerOffY, 0f);
+            Matrix.rotateM(modelMat, 0, (float) Math.toDegrees(bank), 0f, 0f, 1f);
+            Matrix.rotateM(modelMat, 0, (float) Math.toDegrees(pitch), 1f, 0f, 0f);
+            Matrix.rotateM(modelMat, 0, (float) Math.toDegrees(yaw), 0f, 1f, 0f);
+            Matrix.translateM(modelMat, 0, 0f, -centerOffY, 0f);
+            Matrix.scaleM(modelMat, 0, scale, scale, scale);
 
-        // Extract upper-left 3x3 normalized rotation for sky-locked lighting
-        float invS = 1f / scale;
-        modelRot3[0] = modelMat[0] * invS; modelRot3[1] = modelMat[1] * invS; modelRot3[2] = modelMat[2] * invS;
-        modelRot3[3] = modelMat[4] * invS; modelRot3[4] = modelMat[5] * invS; modelRot3[5] = modelMat[6] * invS;
-        modelRot3[6] = modelMat[8] * invS; modelRot3[7] = modelMat[9] * invS; modelRot3[8] = modelMat[10] * invS;
+            // Extract upper-left 3x3 normalized rotation for sky-locked lighting
+            float invS = 1f / scale;
+            modelRot3[0] = modelMat[0] * invS; modelRot3[1] = modelMat[1] * invS; modelRot3[2] = modelMat[2] * invS;
+            modelRot3[3] = modelMat[4] * invS; modelRot3[4] = modelMat[5] * invS; modelRot3[5] = modelMat[6] * invS;
+            modelRot3[6] = modelMat[8] * invS; modelRot3[7] = modelMat[9] * invS; modelRot3[8] = modelMat[10] * invS;
 
-        Matrix.multiplyMM(tmpMat, 0, viewMat, 0, modelMat, 0);
-        Matrix.multiplyMM(mvpMat, 0, projMat, 0, tmpMat, 0);
+            Matrix.multiplyMM(tmpMat, 0, viewMat, 0, modelMat, 0);
+            Matrix.multiplyMM(mvpMat, 0, projMat, 0, tmpMat, 0);
+        }
 
         // 6. Render 3D Character (Body -> Face -> Hair): cel pass + crisp warm plum outline!
         if (alpha > 0.01f) {
@@ -597,14 +640,16 @@ public final class PerchGlScene {
             GLES20.glEnable(GLES20.GL_CULL_FACE);
             GLES20.glCullFace(GLES20.GL_FRONT);
 
-            drawOutlineGroup(0, rig.bodyMesh, rig.bodyBonesBuf, 0.0022f);
-            drawOutlineGroup(3, rig.lHandMesh, rig.lHandBonesBuf, 0.0014f);
-            drawOutlineGroup(4, rig.rHandMesh, rig.rHandBonesBuf, 0.0014f);
-            drawOutlineGroup(1, rig.faceMesh, rig.faceBonesBuf, 0.0017f);
+            drawOutlineGroup(0, rig.bodyMesh, rig.bodyBonesBuf, stripBustMode ? 0.0018f : 0.0022f);
+            drawOutlineGroup(3, rig.lHandMesh, rig.lHandBonesBuf, stripBustMode ? 0.0011f : 0.0014f);
+            drawOutlineGroup(4, rig.rHandMesh, rig.rHandBonesBuf, stripBustMode ? 0.0011f : 0.0014f);
+            drawOutlineGroup(1, rig.faceMesh, rig.faceBonesBuf, stripBustMode ? 0.0013f : 0.0017f);
 
             GLES20.glCullFace(GLES20.GL_BACK);
             GLES20.glDisable(GLES20.GL_CULL_FACE);
         }
+
+        if (stripBustMode) return;
 
         // 7. Tap-burst sparkles + Speech bubble (exact premultiplied alpha -> ZERO dark halos!)
         GLES20.glDisable(GLES20.GL_DEPTH_TEST);
@@ -1121,21 +1166,24 @@ public final class PerchGlScene {
         oAlpha = GLES20.glGetUniformLocation(progOutline, "uAlpha");
         oTex = GLES20.glGetUniformLocation(progOutline, "uTex");
 
-        sQuadPos = GLES20.glGetAttribLocation(progSky, "aQuadPos");
-        sTop = GLES20.glGetUniformLocation(progSky, "uTopColor");
-        sMid = GLES20.glGetUniformLocation(progSky, "uMidColor");
-        sBot = GLES20.glGetUniformLocation(progSky, "uBotColor");
-        sTime = GLES20.glGetUniformLocation(progSky, "uTime");
-        sAspect = GLES20.glGetUniformLocation(progSky, "uAspect");
-        sNight = GLES20.glGetUniformLocation(progSky, "uNight");
-        sDim = GLES20.glGetUniformLocation(progSky, "uDim");
-        sTopScrim = GLES20.glGetUniformLocation(progSky, "uTopScrim");
-        sShadow = GLES20.glGetUniformLocation(progSky, "uShadow");
-
-        qPos = GLES20.glGetAttribLocation(progQuad, "aPos");
-        qUv = GLES20.glGetAttribLocation(progQuad, "aUv");
-        qCol = GLES20.glGetAttribLocation(progQuad, "aColor");
-        qTex = GLES20.glGetUniformLocation(progQuad, "uTex");
+        if (progSky != 0) {
+            sQuadPos = GLES20.glGetAttribLocation(progSky, "aQuadPos");
+            sTop = GLES20.glGetUniformLocation(progSky, "uTopColor");
+            sMid = GLES20.glGetUniformLocation(progSky, "uMidColor");
+            sBot = GLES20.glGetUniformLocation(progSky, "uBotColor");
+            sTime = GLES20.glGetUniformLocation(progSky, "uTime");
+            sAspect = GLES20.glGetUniformLocation(progSky, "uAspect");
+            sNight = GLES20.glGetUniformLocation(progSky, "uNight");
+            sDim = GLES20.glGetUniformLocation(progSky, "uDim");
+            sTopScrim = GLES20.glGetUniformLocation(progSky, "uTopScrim");
+            sShadow = GLES20.glGetUniformLocation(progSky, "uShadow");
+        }
+        if (progQuad != 0) {
+            qPos = GLES20.glGetAttribLocation(progQuad, "aPos");
+            qUv = GLES20.glGetAttribLocation(progQuad, "aUv");
+            qCol = GLES20.glGetAttribLocation(progQuad, "aColor");
+            qTex = GLES20.glGetUniformLocation(progQuad, "uTex");
+        }
     }
 
     private static void setColorUniform(int loc, int argb) {
