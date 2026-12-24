@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
-# Open-source builder for Perch v3.9.2 (pure Java + GLES 2.0, zero native .so).
+# Open-source builder for Perch v3.9.3 (pure Java + GLES 2.0, zero native .so).
 # Set ANDROID_HOME, JAVA_HOME, and optionally KEYSTORE_PATH / KEYSTORE_PASS_FILE.
 # If KEYSTORE_PATH is unset, a local debug.keystore is auto-created (ignored by git).
 
@@ -33,7 +33,7 @@ if (-not $ks) {
   throw 'Set KEYSTORE_PASS_FILE when using a custom KEYSTORE_PATH.'
 }
 
-$out = 'out/Perch-3.9.2.apk'
+$out = 'out/Perch-3.9.3.apk'
 New-Item -ItemType Directory -Force out | Out-Null
 if (Test-Path build) { Remove-Item -Recurse -Force build }
 New-Item -Type Directory -Force build/classes, build/dex | Out-Null

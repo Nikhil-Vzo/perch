@@ -516,7 +516,7 @@ public class Main extends Activity {
   toggle("lockInteractive", "Interactive 3D lockscreen (drag to spin)", true);
   toggle("lockBubble", "Greeting bubble on lockscreen", true);
   toggle("homeTopBand", "Ambient top band on Home (fills notch area)", true);
-  label("Pose & Animation Studio (3.9.2)", 20);
+  label("Pose & Animation Studio (3.9.3)", 20);
   picker("character", "3D Character", CHARACTERS, CHARACTERS[0]);
   picker("homePose", "Home & Lock position / dance", HOME_POSES, "Auto");
   picker("animCharging", "Animation while charging", EVENT_POSES, "Happy");
@@ -2441,22 +2441,22 @@ public class Main extends Activity {
     scene.setLipSyncEnabled(lipSyncOn);
     String mapped = mapStripPose(rawPose);
 
-    // Occasional natural 3D hand gestures: ~1 in 4 new captions or every ~22-28 s of calm idle!
+    // Balanced natural 3D hand gestures: ~1 in 2 new captions or every ~12-16 s of active idle!
     boolean isCalmIdle = "idle".equals(mapped);
     boolean isNap = "nap".equals(mapped);
     if (textChanged && msg != null && !msg.isEmpty() && !isNap && isCalmIdle) {
-     if (nextAutoGestureMs == 0L) nextAutoGestureMs = nowUp + 12000L;
-     if (nowUp >= nextAutoGestureMs && (Math.abs(msg.hashCode()) % 4) == 0) {
+     if (nextAutoGestureMs == 0L) nextAutoGestureMs = nowUp + 4500L;
+     if (nowUp >= nextAutoGestureMs && (Math.abs(msg.hashCode()) % 2) == 0) {
       mapped = AUTO_GESTURES[autoGestureIdx++ % AUTO_GESTURES.length];
-      autoGestureUntilMs = nowUp + 2400L;
-      nextAutoGestureMs = nowUp + 24000L;
+      autoGestureUntilMs = nowUp + 2700L;
+      nextAutoGestureMs = nowUp + 9500L;
      }
     } else if (isCalmIdle && !isNap) {
-     if (nextAutoGestureMs == 0L) nextAutoGestureMs = nowUp + 16000L;
+     if (nextAutoGestureMs == 0L) nextAutoGestureMs = nowUp + 4500L;
      if (nowUp >= nextAutoGestureMs) {
       mapped = AUTO_GESTURES[autoGestureIdx++ % AUTO_GESTURES.length];
-      autoGestureUntilMs = nowUp + 2400L;
-      nextAutoGestureMs = nowUp + 22000L + (nowUp % 6000L);
+      autoGestureUntilMs = nowUp + 2700L;
+      nextAutoGestureMs = nowUp + 12000L + (nowUp % 4000L);
      } else if (nowUp < autoGestureUntilMs && !"idle".equals(lastMappedPose)) {
       mapped = lastMappedPose; // hold active gesture smoothly before returning to idle
      }

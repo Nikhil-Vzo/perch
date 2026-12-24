@@ -1,5 +1,8 @@
 # Changelog
 
+## v3.9.3 (2026-12-25) — Balanced Auto-Gesture Pacing
+- Tuned top-bar 3D auto-gestures (`wave`, `peace`, `think`, `wink`, `doublepeace`) right to the sweet spot: **~1 in 2 new captions (`9.5 s` cooldown) or every `12–16 s` of active idle** (`4.5 s` initial delay, `2.7 s` hold).
+
 ## v3.9.2 (2026-12-25) — Calmer Auto-Gesture Pacing
 - Tuned top-bar 3D auto-gestures (`wave`, `peace`, `think`, `wink`, `doublepeace`) from every `6.5 s` / every caption down to **~1 in 4 new captions or every `22–28 s` of active idle** (`12–16 s` initial delay, `2.4 s` hold). Explicit event/pose triggers stay instant.
 
