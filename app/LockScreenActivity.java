@@ -1,0 +1,411 @@
+package local.c2.perch;
+
+import android.app.Activity;
+import android.app.KeyguardManager;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.media.AudioManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.Process;
+import android.os.SystemClock;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.SurfaceHolder;
+import android.view.SurfaceView;
+import android.view.View;
+import android.view.Window;
+import android.view.WindowManager;
+import android.widget.FrameLayout;
+import android.widget.TextView;
+
+/**
+ * Interactive, non-trapping keyguard-aware 3D Lockscreen companion for ColorOS 6.
+ * ColorOS keeps a separate static lock wallpaper (kwp id=2) so WallpaperService.Engine
+ * never receives keyguard drags there. This optional Activity renders PerchGlScene
+ * on a dedicated EGL14/Choreographer GLThread with smooth drag-to-rotate inertia,
+ * living arm/waist/hair motion, tap reactions, safe non-private greetings, and
+ * effortless swipe-up / button unlock (never blocks PIN/pattern/calls).
+ */
+public class LockScreenActivity extends Activity implements SurfaceHolder.Callback, GlHost.Callbacks {
+ static final String EXTRA_PREVIEW = "preview";
+ static String[] tapLines(String rawName) {
+  String name = Rules.displayNameOr(rawName);
+  return new String[] {
+   "Hi, " + name + "! Ready to unlock?",
+   "Ooh, spinning me around?",
+   "Warm & cozy in here!",
+   "Swipe up whenever you're ready!",
+   "Good to see you!"
+  };
+ }
+
+ private PerchGlScene scene;
+ private GlHost gl;
+ private SurfaceView surfaceView;
+ private TextView clockView, badgeView;
+ private final Rules.InertiaYaw inertia = new Rules.InertiaYaw();
+ private final Handler ui = new Handler(Looper.getMainLooper());
+ private boolean previewMode = false;
+ private boolean dragLockedHorizontal = false;
+ private boolean unlockTriggered = false;
+ private float prevTouchX = 0f, prevTouchY = 0f;
+ private int viewW = 720, viewH = 1560;
+ private int tapIndex = 0;
+ private long lastInteractMs = 0L;
+ private long bubblePopAtMs = 0L;
+ private long lastMinute = -1L;
+ private String currentMsg = "";
+ private boolean receiverRegistered = false;
+
+ private final BroadcastReceiver closeRx = new BroadcastReceiver() {
+  @Override public void onReceive(Context c, Intent i) {
+   String a = i.getAction();
+   if (Intent.ACTION_USER_PRESENT.equals(a) || Intent.ACTION_SCREEN_OFF.equals(a)) {
+    if (!previewMode) finishCleanly();
+   }
+  }
+ };
+
+ private final Runnable uiTick = new Runnable() {
+  @Override public void run() {
+   if (isFinishing() || isDestroyed()) return;
+   if (!previewMode) {
+    AudioManager am = getSystemService(AudioManager.class);
+    KeyguardManager km = getSystemService(KeyguardManager.class);
+    if ((am != null && am.getMode() == AudioManager.MODE_RINGTONE)
+      || (km != null && !km.isKeyguardLocked())) {
+     finishCleanly();
+     return;
+    }
+   }
+   long ms = System.currentTimeMillis();
+   if (ms / 60000L != lastMinute) {
+    lastMinute = ms / 60000L;
+    updateEnvAndText(ms);
+   }
+   // Adaptive ProMotion-like pacing: 60 fps while dragging/spinning/reacting, 30 fps calm idle.
+   boolean idle30 = Main.prefs(LockScreenActivity.this).getBoolean("idle30fps", true);
+   boolean busy = inertia.dragging || Math.abs(inertia.yawVel) > 0.08f
+     || (SystemClock.elapsedRealtime() - lastInteractMs) < 3500L;
+   if (gl != null) gl.setMinFrameIntervalNs((idle30 && !busy) ? 31_000_000L : 0L);
+   ui.postDelayed(this, 500L);
+  }
+ };
+
+ @Override protected void onCreate(Bundle savedInstanceState) {
+  super.onCreate(savedInstanceState);
+  previewMode = getIntent() != null && getIntent().getBooleanExtra(EXTRA_PREVIEW, false);
+
+  Window win = getWindow();
+  win.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+  win.setStatusBarColor(Color.TRANSPARENT);
+  win.setBackgroundDrawableResource(android.R.color.transparent);
+  WindowManager.LayoutParams lp = win.getAttributes();
+  if (Build.VERSION.SDK_INT >= 28) {
+   lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+  }
+  win.setAttributes(lp);
+  win.getDecorView().setSystemUiVisibility(
+   View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+  );
+  if (Build.VERSION.SDK_INT >= 27) {
+   setShowWhenLocked(true);
+  }
+
+  FrameLayout root = new FrameLayout(this);
+  root.setBackgroundColor(0xfffff6e3);
+
+  surfaceView = new SurfaceView(this);
+  surfaceView.getHolder().addCallback(this);
+  root.addView(surfaceView, new FrameLayout.LayoutParams(-1, -1));
+
+  // Status-bar clearance: under wm overscan 0,200,0,0, Activity y=0 is physical y=200.
+  // Status bar occupies Activity y=0..56 (physical 200..256), so dp(40) (~80px) lands at physical y=280.
+  int topSafe = dp(40);
+  badgeView = new TextView(this);
+  badgeView.setText(previewMode ? "Interactive Preview · Drag to spin" : "Locked");
+  badgeView.setTextColor(0xff735e86);
+  badgeView.setTextSize(13f);
+  badgeView.setTypeface(Typeface.DEFAULT_BOLD);
+  badgeView.setShadowLayer(4f, 0f, 1f, 0x66ffffff);
+  FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.LEFT);
+  blp.setMargins(dp(20), topSafe, 0, 0);
+  root.addView(badgeView, blp);
+
+  clockView = new TextView(this);
+  clockView.setText(Rules.clock(System.currentTimeMillis()));
+  clockView.setTextColor(0xff3b2c44);
+  clockView.setTextSize(18f);
+  clockView.setTypeface(Typeface.DEFAULT_BOLD);
+  clockView.setShadowLayer(4f, 0f, 1f, 0x66ffffff);
+  FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.RIGHT);
+  clp.setMargins(0, topSafe - dp(2), dp(20), 0);
+  root.addView(clockView, clp);
+
+  // Sleek non-intrusive bottom unlock pill (zero obstruction, never traps user)
+  TextView unlockPill = new TextView(this);
+  unlockPill.setText(previewMode ? "Tap or swipe up to close preview" : "Swipe up or tap to unlock");
+  unlockPill.setTextColor(0xff3b2c44);
+  unlockPill.setTextSize(14f);
+  unlockPill.setTypeface(Typeface.DEFAULT_BOLD);
+  unlockPill.setGravity(Gravity.CENTER);
+  unlockPill.setPadding(dp(22), dp(11), dp(22), dp(11));
+  GradientDrawable pillBg = new GradientDrawable();
+  pillBg.setColor(0xdcfffdf8);
+  pillBg.setCornerRadius(dp(24));
+  pillBg.setStroke(dp(2), 0xffb59ace);
+  unlockPill.setBackground(pillBg);
+  unlockPill.setElevation(dp(4));
+  unlockPill.setOnClickListener(new View.OnClickListener() {
+   @Override public void onClick(View v) { unlockAndFinish(); }
+  });
+  unlockPill.setOnTouchListener(new View.OnTouchListener() {
+   float downY = 0f;
+   @Override public boolean onTouch(View v, MotionEvent ev) {
+    if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) downY = ev.getRawY();
+    else if (ev.getActionMasked() == MotionEvent.ACTION_MOVE && ev.getRawY() - downY < -dp(28)) {
+     unlockAndFinish();
+     return true;
+    }
+    return false;
+   }
+  });
+  FrameLayout.LayoutParams ulp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+  ulp.setMargins(dp(16), 0, dp(16), dp(24));
+  root.addView(unlockPill, ulp);
+
+  setContentView(root);
+
+  scene = new PerchGlScene(this);
+  scene.setDrawBackdrop(true);
+  // Framed for overscanned 720x1360 Activity viewport: clears bubble above & unlock pill below!
+  scene.setTransform(0.5f, 0.79f, 0.50f, 0f, 1f);
+  gl = new GlHost("PerchLockGL", Process.THREAD_PRIORITY_DISPLAY, false, this);
+
+  currentMsg = Rules.safeLockGreeting(System.currentTimeMillis(), Main.prefs(this).getString("lockName", "Friend"));
+  bubblePopAtMs = SystemClock.elapsedRealtime();
+  updateEnvAndText(System.currentTimeMillis());
+
+  IntentFilter f = new IntentFilter();
+  f.addAction(Intent.ACTION_USER_PRESENT);
+  f.addAction(Intent.ACTION_SCREEN_OFF);
+  registerReceiver(closeRx, f);
+  receiverRegistered = true;
+ }
+
+ private int dp(int n) {
+  return (int) (n * getResources().getDisplayMetrics().density + 0.5f);
+ }
+
+ private void updateEnvAndText(long ms) {
+  boolean classicCream = Main.prefs(this).getBoolean("classicCream", true);
+  String env = Rules.envKey(ms, !Main.liveSubject.isEmpty());
+  if ("study".equals(env) && !classicCream && Rules.seamlessDark(ms, true)) env = "study_night";
+  else if ("night".equals(env) && classicCream) env = "evening";
+  int[] pal = Rules.envPalette(env);
+  boolean isNight = "night".equals(env) || "study_night".equals(env);
+  if (clockView != null) {
+   clockView.setText(Rules.clock(ms));
+   clockView.setTextColor(pal[3]);
+  }
+  if (badgeView != null) {
+   badgeView.setTextColor(pal[4]);
+  }
+  if (scene != null) {
+   scene.setCharacter(Main.activeCharacterId(this));
+   scene.setEnvironment(pal[0], pal[1], pal[2], isNight, Main.livePlugged, true, 0f);
+   scene.setLipSyncEnabled(Main.prefs(this).getBoolean("lipSync", true));
+   scene.setEnergy(Main.energyMult(Main.prefs(this).getString("animEnergy", "Lively")));
+   scene.setPose(Main.livePoseFor(this, Main.livePlugged, false, false));
+   boolean bubble = Main.prefs(this).getBoolean("lockBubble", true);
+   scene.setBubbleText(bubble ? currentMsg : "", 1f, 1f);
+  }
+ }
+
+ @Override public boolean onTouchEvent(MotionEvent ev) {
+  if (ev == null || unlockTriggered) return true;
+  int action = ev.getActionMasked();
+  float x = ev.getX();
+  float y = ev.getY();
+  long t = SystemClock.elapsedRealtime();
+  float w = Math.max(1f, surfaceView != null ? surfaceView.getWidth() : viewW);
+  float h = Math.max(1f, surfaceView != null ? surfaceView.getHeight() : viewH);
+
+  switch (action) {
+   case MotionEvent.ACTION_DOWN:
+    lastInteractMs = t;
+    dragLockedHorizontal = false;
+    prevTouchX = x;
+    prevTouchY = y;
+    inertia.beginDrag(x, y, t);
+    if (gl != null) gl.setMinFrameIntervalNs(0L);
+    if (scene != null) scene.setGazeTarget(Rules.clamp(x / w, 0f, 1f), Rules.clamp(y / h, 0f, 1f), 0.7f);
+    return true;
+
+   case MotionEvent.ACTION_MOVE: {
+    lastInteractMs = t;
+    float totalDx = x - inertia.downX;
+    float totalDy = y - inertia.downY;
+    // Allow natural slightly-curved upward swipes to unlock effortlessly without getting locked into spin!
+    if (totalDy < -dp(42) && Math.abs(totalDy) > Math.abs(totalDx) * 1.05f) {
+     inertia.cancelDrag();
+     unlockAndFinish();
+     return true;
+    }
+    if (!dragLockedHorizontal && Math.abs(totalDx) > dp(28) && Math.abs(totalDx) > Math.abs(totalDy) * 1.8f) {
+     dragLockedHorizontal = true;
+    }
+    if (!dragLockedHorizontal) return true;
+    float dx = x - prevTouchX;
+    float dy = y - prevTouchY;
+    prevTouchX = x;
+    prevTouchY = y;
+    inertia.moveDrag(x, y, w, h, t);
+    if (scene != null) {
+     float dYaw = dx * (float) (Math.PI * 2.4) / w;
+     float dPitch = dy * (0.65f / h);
+     scene.addDragDelta(dYaw, dPitch);
+     scene.setGazeTarget(Rules.clamp(x / w, 0f, 1f), Rules.clamp(y / h, 0f, 1f), 0.85f);
+    }
+    return true;
+   }
+
+   case MotionEvent.ACTION_UP:
+   case MotionEvent.ACTION_CANCEL: {
+    lastInteractMs = t;
+    boolean tapped = (action == MotionEvent.ACTION_UP) && inertia.endDrag(x, y, t);
+    if (tapped) {
+     String[] lines = tapLines(Main.prefs(this).getString("lockName", "Friend"));
+     currentMsg = lines[tapIndex % lines.length];
+     tapIndex++;
+     bubblePopAtMs = t;
+     if (scene != null) {
+      scene.triggerTapReaction();
+      if (Main.prefs(this).getBoolean("lockBubble", true)) scene.setBubbleText(currentMsg, 1f, 0.35f);
+     }
+    } else if (scene != null) {
+     scene.fling(inertia.yawVel, 0f);
+     scene.setGazeTarget(0.5f, 0.4f, 0f);
+    }
+    return true;
+   }
+  }
+  return super.onTouchEvent(ev);
+ }
+
+ private void unlockAndFinish() {
+  if (unlockTriggered) return;
+  unlockTriggered = true;
+  if (!previewMode) {
+   KeyguardManager km = getSystemService(KeyguardManager.class);
+   if (km != null && km.isKeyguardLocked()) {
+    try {
+     km.requestDismissKeyguard(this, new KeyguardManager.KeyguardDismissCallback() {
+      @Override public void onDismissSucceeded() { finishCleanly(); }
+      @Override public void onDismissCancelled() { unlockTriggered = false; }
+      @Override public void onDismissError() { finishCleanly(); }
+     });
+     return;
+    } catch (RuntimeException ignored) {}
+   }
+  }
+  finishCleanly();
+ }
+
+ private void finishCleanly() {
+  finish();
+  overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
+ }
+
+ @Override public void onBackPressed() {
+  finishCleanly();
+ }
+
+ @Override protected void onResume() {
+  super.onResume();
+  if (!previewMode) {
+   KeyguardManager km = getSystemService(KeyguardManager.class);
+   if (km != null && !km.isKeyguardLocked()) {
+    finishCleanly();
+    return;
+   }
+  }
+  Main.liveLockActivityVisible = true;
+  Main.Stage st = Main.stageInstance;
+  if (st != null) st.onLockOverlayVisibilityChanged(true);
+  if (gl != null) gl.resume();
+  ui.removeCallbacks(uiTick);
+  ui.post(uiTick);
+ }
+
+ @Override protected void onPause() {
+  ui.removeCallbacks(uiTick);
+  Main.liveLockActivityVisible = false;
+  Main.Stage st = Main.stageInstance;
+  if (st != null) st.onLockOverlayVisibilityChanged(false);
+  if (gl != null) gl.pause();
+  super.onPause();
+ }
+
+ @Override protected void onDestroy() {
+  Main.liveLockActivityVisible = false;
+  Main.Stage st = Main.stageInstance;
+  if (st != null) st.onLockOverlayVisibilityChanged(false);
+  ui.removeCallbacksAndMessages(null);
+  if (receiverRegistered) {
+   try { unregisterReceiver(closeRx); } catch (IllegalArgumentException ignored) {}
+   receiverRegistered = false;
+  }
+  if (gl != null) { gl.release(); gl = null; }
+  super.onDestroy();
+ }
+
+ @Override public void surfaceCreated(SurfaceHolder holder) {
+  int w = Math.max(1, surfaceView.getWidth());
+  int h = Math.max(1, surfaceView.getHeight());
+  viewW = w; viewH = h;
+  if (gl != null) { gl.setSurface(holder, w, h); gl.resume(); }
+ }
+
+ @Override public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
+  viewW = Math.max(1, width);
+  viewH = Math.max(1, height);
+  if (gl != null) gl.setSurface(holder, viewW, viewH);
+ }
+
+ @Override public void surfaceDestroyed(SurfaceHolder holder) {
+  if (gl != null) gl.surfaceDestroyed();
+ }
+
+ @Override public void onGlCreated(int width, int height) {
+  if (scene != null) scene.onSurfaceCreated(width, height);
+ }
+
+ @Override public void onGlResized(int width, int height) {
+  if (scene != null) scene.onSurfaceChanged(width, height);
+ }
+
+ @Override public void onGlFrame(float dtSec, float timeSec) {
+  inertia.step(dtSec);
+  if (scene != null) {
+   long bubbleAge = SystemClock.elapsedRealtime() - bubblePopAtMs;
+   float pop = bubbleAge >= 0L && bubbleAge < 340L ? Rules.easeOutBack(bubbleAge / 340f) : 1f;
+   boolean bubble = Main.prefs(this).getBoolean("lockBubble", true);
+   scene.setCharacter(Main.activeCharacterId(this));
+   scene.setBubbleText(bubble ? currentMsg : "", 1f, pop);
+   scene.onFrame(dtSec, timeSec);
+  }
+ }
+
+ @Override public void onGlDestroyed() {
+  if (scene != null) scene.onDestroy();
+ }
+}

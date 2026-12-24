@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wall_desc">Perch 3.2 living 3D home &amp; lock companion</string>
+    <string name="perch_a11y_desc">Optional typing awareness for Perch. Reads the field you are typing in on-device (RAM only), skips password fields and banking apps, and never saves, logs or sends text. Off unless you turn it on in Perch.</string>
+</resources>

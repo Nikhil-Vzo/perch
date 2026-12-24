@@ -1,0 +1,38 @@
+# Bytecode & build artifacts
+app/build/
+app/checks/
+app/out/
+*.apk
+*.idsig
+*.dex
+*.jar
+*.class
+
+# Signing keys & secrets (NEVER commit!)
+*.p12
+*.jks
+*.keystore
+*.pass
+local.properties
+.env
+*.token
+
+# Raw third-party VRM binaries & node_modules
+*.vrm
+*.fbx
+*.vrma
+node_modules/
+package-lock.json
+
+# Personal device backups & logs
+*.log
+brom_backup/
+phone_media_backup/
+*.tar.gz
+*.zip
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

@@ -1,0 +1,18 @@
+Perch 3D Companion Model Attribution
+====================================
+Source: shared/companion.vrm
+Name: VRM1_Constraint_Twist_Sample
+Version: v1.0.1
+Authors: pixiv Inc.
+Copyright: (c) 2022 pixiv Inc.
+License: https://vrm.dev/licenses/1.0/
+Modification: allowModificationRedistribution
+Redistribution Allowed: true
+Commercial Usage: corporation
+Antisocial/Hate Usage Allowed: false
+Original URL: https://github.com/pixiv/three-vrm/blob/dev/packages/three-vrm/examples/models/VRM1_Constraint_Twist_Sample.vrm
+
+Derived Assets (Perch 3.0 GLES 2.0 runtime export):
+- perch.p3d (normalized bones, Body/Face/Hair geometry, 11 sparse morph targets, 12 hair spring chains)
+- atlas.png (1024x1024 packed opaque texture atlas)
+- hair.png (256x512 repeating-U hair texture)

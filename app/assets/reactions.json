@@ -1,0 +1,988 @@
+{
+ "Camera": [
+  "Hold still… perfect.",
+  "Wait! That was my blinking face.",
+  "Portrait or adventure?",
+  "Do I need to fix my hair?",
+  "Get my good side!",
+  "Selfie? Wait, let me pose!",
+  "Smile, handsome.",
+  "Another photoshoot?",
+  "Let me fix my hair first.",
+  "Cheese! ... just kidding.",
+  "Caught me mid-blink!",
+  "Is my hair photo-ready?",
+  "Say 'Java'!"
+ ],
+ "Notes": [
+  "Writing down an idea?",
+  "Java notes, Nikhil?",
+  "Save that edge case!",
+  "Another edge case to note?",
+  "Bullet points or doodles?",
+  "Careful with the semicolons."
+ ],
+ "Phone": [
+  "Who are you calling?",
+  "Want to rehearse your hello?",
+  "Who's getting a call?",
+  "Need to rehearse your hello?",
+  "Good luck with the conversation.",
+  "Dialing by heart?",
+  "Keep it short and sweet?",
+  "Don't forget to say bye!"
+ ],
+ "Messages": [
+  "Who are we texting?",
+  "Need a second opinion?",
+  "Sending a meme?",
+  "Give them my best!",
+  "Emoji or a whole paragraph?",
+  "Tiny reply or big news?",
+  "Someone special?",
+  "That better be a good joke.",
+  "Big paragraph incoming?",
+  "Quick reply or long story?",
+  "Send or overthink it?",
+  "Typing… deleting… typing…",
+  "One meme can't hurt, right?",
+  "Did they reply yet? Read it!"
+ ],
+ "Maps": [
+  "Where are we going?",
+  "Road trip? I call shotgun!",
+  "Left, right, or snack stop?",
+  "Are we lost already?",
+  "I call navigating!"
+ ],
+ "Photos": [
+  "Which memory are we finding?",
+  "Looking for that screenshot?",
+  "I brought {frames} frames of my own.",
+  "Show me your favorite sunset?",
+  "Do I get a spot in the album?",
+  "Found the perfect shot?",
+  "Is that me in the corner?",
+  "Delete blurry ones, keep mine."
+ ],
+ "Clock": [
+  "One alarm or seven?",
+  "Five more minutes?",
+  "Snooze button is right there.",
+  "Early bird or late owl?",
+  "Tick tock, Nikhil."
+ ],
+ "Files": [
+  "Looking for that download?",
+  "Treasure hunt?",
+  "Where did that PDF hide?",
+  "Sorting by 'later', right?",
+  "Check the Downloads folder first."
+ ],
+ "Recorder": [
+  "Testing, one, two...",
+  "Podcast debut?",
+  "Voice notes for future you?",
+  "Was that take one or five?",
+  "Clear throat first. Ready?"
+ ],
+ "Settings": [
+  "What are we tweaking?",
+  "Please keep my lights on!",
+  "What are you changing now?",
+  "Please don't break anything.",
+  "Should I be worried?",
+  "Please don't factory reset.",
+  "Dark mode? Bold choice.",
+  "Toggling things again?"
+ ],
+ "Video": [
+  "I'll grab the popcorn.",
+  "Movie time?",
+  "One episode won't hurt?",
+  "Skip the intro or watch it?",
+  "Is that the plot twist?"
+ ],
+ "Home": [
+  "Deciding where to go?",
+  "What did we unlock for?",
+  "I saved your spot.",
+  "One thing at a time?",
+  "Take your time.",
+  "Made it back in one piece.",
+  "Another round of staring contests?",
+  "We're home at last.",
+  "I saved your spot... again.",
+  "Pick a card, any app.",
+  "Do we need a plan?",
+  "Home screen, my favorite stage."
+ ],
+ "First unlock": [
+  "Welcome back, Nikhil!",
+  "We’re up, Nikhil!",
+  "Fresh battery, fresh start.",
+  "Let's make today compile."
+ ],
+ "Charging": [
+  "Don't pick me up! I'm recharging.",
+  "Ahh, snack time.",
+  "Cable in, chaos paused.",
+  "Top me up for the grind.",
+  "Charging: my favorite snack."
+ ],
+ "Unplugged": [
+  "We're free!",
+  "Unplugged and unleashed!",
+  "Cordless again. Adventure!"
+ ],
+ "Other": [
+  "What’s the mission?",
+  "I’ll ride along.",
+  "You lead this time.",
+  "Let’s see what’s here.",
+  "Something new?",
+  "Room for one more?",
+  "I’ve got the top seat.",
+  "I’ll take the window seat.",
+  "New territory, huh?",
+  "Let's pretend we know this app.",
+  "This app looks mysterious."
+ ],
+ "Ring": [
+  "Nikhil, someone’s ringing! Pick up?",
+  "Incoming call, Nikhil!",
+  "Pick up! Or send a text?",
+  "Phone's doing the loud thing!"
+ ],
+ "Alarm": [
+  "Nikhil, alarm time!",
+  "Rise and shine, Nikhil!",
+  "Rise and grind, Nikhil!",
+  "Snooze is a trap. Move!"
+ ],
+ "Peek": [
+  "What are we writing?",
+  "Psst… is that Java?",
+  "I’ll just peek over here!",
+  "Another clever idea?",
+  "I’ll stay out of the way.",
+  "Type away. I’m just stretching.",
+  "I’m peeking over the edge!",
+  "Is that a variable name?",
+  "Writing comments? Nice.",
+  "I'm just here for the code."
+ ],
+ "Study": [
+  "One DSA problem, Nikhil?",
+  "Java time! Try a tiny example.",
+  "What’s the time complexity?",
+  "One more problem before bed?",
+  "Explain the loop to me.",
+  "Edge cases first, always."
+ ],
+ "Browser": [
+  "Research or a rabbit hole?",
+  "Checking the Java docs?",
+  "One tab at a time?",
+  "Looking for an answer?",
+  "May your first result be useful.",
+  "One quick search, right?",
+  "Stack Overflow again?",
+  "How many tabs this time?",
+  "Which tab is the answer in?",
+  "Don't fall for clickbait.",
+  "One tab? Impressive."
+ ],
+ "Mail": [
+  "Inbox expedition?",
+  "Any semester updates?",
+  "Unread count looks scary.",
+  "Star it, answer it later?"
+ ],
+ "Math": [
+  "Crunching numbers?",
+  "Counting operations?",
+  "Check the order of operations.",
+  "Off-by-one? Never!"
+ ],
+ "Calendar": [
+  "Planning the week?",
+  "Mark your study time!",
+  "Don't forget the deadlines.",
+  "Study blocks or nap blocks?"
+ ],
+ "Music": [
+  "Study playlist?",
+  "One song, then DSA?",
+  "Play something that makes me dance.",
+  "Study playlist or heartbreak playlist?",
+  "Is this our theme song?",
+  "Bass or lyrics tonight?",
+  "This beat is my cardio.",
+  "Volume up, worries down.",
+  "Can I get the aux back?"
+ ],
+ "Store": [
+  "What are we installing?",
+  "Room for one more app?",
+  "That app looks useful.",
+  "Read the reviews first!"
+ ],
+ "Social": [
+  "One scroll or twenty?",
+  "Quick break, Nikhil?",
+  "One scroll. Famous last words.",
+  "Hey, that post is funny!",
+  "Share? Double tap? Scroll?"
+ ],
+ "AI": [
+  "Ask for a hint first?",
+  "Want another test case?",
+  "Ask the machine politely!",
+  "Check its answer twice."
+ ],
+ "Search": [
+  "What are we curious about?",
+  "Looking up a tricky edge case?",
+  "Is that in the syllabus?",
+  "One search, infinite tabs."
+ ],
+ "Night": [
+  "Try one dry run, Nikhil.",
+  "What if the array is empty?",
+  "Can you solve it in O(n)?",
+  "Remember the base case!",
+  "Test it with duplicates.",
+  "Try explaining it out loud.",
+  "Try a one-element array.",
+  "Can a stack help here?",
+  "What happens at index zero?",
+  "Try a tiny counterexample.",
+  "Edge cases love midnight brain.",
+  "One more run, then sleep?",
+  "Midnight is for debugging."
+ ],
+ "Still": [
+  "Are you staring at me or the wallpaper?",
+  "Staring contest? I already blinked.",
+  "Did we forget why we picked this up?",
+  "You first. Pick an app.",
+  "We could just sit here.",
+  "I can see my whole room from here.",
+  "Do you think the icons get bored?",
+  "I was about to sneak a nap.",
+  "No rush. I like the view.",
+  "You blinked! I win.",
+  "I live above the notification bar. Fancy.",
+  "Did the wallpaper tell you a secret?",
+  "The icons are plotting something.",
+  "I promise I'm not judging.",
+  "Tap something. I'm curious!"
+ ],
+ "Quiet": [
+  "I’ll keep you company.",
+  "Just stretching my pixels.",
+  "Tiny tea break?",
+  "I’m practicing my wink.",
+  "I found a comfy spot up here.",
+  "I’ll be quiet for a bit.",
+  "This corner is growing on me.",
+  "I wonder what clouds taste like.",
+  "It's peaceful up here.",
+  "I'm just counting pixels.",
+  "No rush. I'm staying put."
+ ],
+ "Collection": [
+  "I’ve got {frames} frames. This one’s my favorite.",
+  "I know {lines} lines. Want a wink instead?",
+  "All {frames} frames and I still blink first.",
+  "Guess who packed {lines} lines in here?",
+  "I fit {frames} frames into this tiny strip!",
+  "I've got {frames} frames saved!",
+  "Every frame is a mood."
+ ],
+ "Sleepy": [
+  "Five more minutes…",
+  "Wake me if the code compiles.",
+  "Dreaming in Java.",
+  "Saving my energy for later.",
+  "My eyelids are buffering.",
+  "Yawn. Wake me at compile time.",
+  "Just resting my pixels.",
+  "Five minutes turned into ten."
+ ],
+ "Stretch": [
+  "Tiny stretch!",
+  "My arms still work!",
+  "Your turn. Roll those shoulders.",
+  "Look how tall I am today!",
+  "Reach for the sky, Nikhil!",
+  "Wiggle those fingers!"
+ ],
+ "Focus": [
+  "I’ll guard the semicolons.",
+  "Take it one test case at a time.",
+  "Thinking counts as progress.",
+  "Draw the pointers on paper?",
+  "I’ll hold the edge cases.",
+  "No rush. Trace one example.",
+  "One loop at a time.",
+  "You've got this, coder.",
+  "Deep breath, then solve."
+ ],
+ "Brightness increase": [
+  "MY EYES!",
+  "Are we trying to contact the sun?",
+  "Nikhil, I'm right here. I can see you.",
+  "Is this a phone or a flashlight?",
+  "Ahh! Warn me first!",
+  "Is it noon already?"
+ ],
+ "Brightness decrease": [
+  "Getting cozy?",
+  "Ahh, much better.",
+  "Planning a midnight coding session?",
+  "Are you hiding something?",
+  "Cozy mode activated.",
+  "Vampire hours, I see."
+ ],
+ "Bluetooth on": [
+  "Who are we connecting with?",
+  "Headphones? Finally!",
+  "Looking for a friend?",
+  "Bluetooth activated. Social skills pending.",
+  "Who's joining the party?",
+  "Wireless freedom!"
+ ],
+ "Bluetooth off": [
+  "Well, that connection didn't last.",
+  "Back to just the two of us.",
+  "Disconnected already?",
+  "Party's over. Quiet time.",
+  "No more wireless friends?"
+ ],
+ "Wi-Fi on": [
+  "Welcome back to civilization.",
+  "Please tell me the Wi-Fi works today.",
+  "Time to download another tutorial?",
+  "Hello, internet. Missed me?",
+  "Router, don't fail us now."
+ ],
+ "Wi-Fi off": [
+  "Offline adventure?",
+  "Did the internet hurt you?",
+  "Good. Now finish that Java problem.",
+  "Focus mode: offline.",
+  "No tabs to tempt us."
+ ],
+ "Mobile data": [
+  "Careful with that data plan.",
+  "We're spending megabytes now?",
+  "Adventure mode activated.",
+  "Data's flowing. Spend wisely.",
+  "Hotspot of hope!"
+ ],
+ "Airplane mode": [
+  "Are we flying somewhere?",
+  "Did you bring my ticket?",
+  "Finally, some peace.",
+  "Where to, captain?",
+  "Airplane mode? No signal, no problem.",
+  "Seat belt on. Offline mode."
+ ],
+ "Flashlight": [
+  "Detective Nikhil reporting for duty.",
+  "Did you lose something again?",
+  "Are we investigating a crime scene?",
+  "Whoa, bright idea!",
+  "Battery thief spotted!"
+ ],
+ "Volume increase": [
+  "LOUDER? Seriously?",
+  "Can the neighbours hear us yet?",
+  "Concert mode!",
+  "Turn it up to eleven!",
+  "I like this side of you."
+ ],
+ "Volume decrease": [
+  "Am I disturbing you?",
+  "Okay, okay. I'll whisper.",
+  "Trying to be sneaky?",
+  "Shh. Secret study time?",
+  "Whisper mode: engaged."
+ ],
+ "Silent mode": [
+  "Are you saying I'm too loud?",
+  "Fine. I'll communicate through expressions.",
+  "Library rules?",
+  "Shh! I'll use sign language.",
+  "Silent but expressive."
+ ],
+ "Do not disturb": [
+  "Am I included in that?",
+  "Okay, I'll let you focus.",
+  "Serious mode activated.",
+  "Concentration bubble on.",
+  "I won't bother you. Much."
+ ],
+ "Screen rotation": [
+  "Whoa! The world is turning!",
+  "Hold on!",
+  "Are we watching something?",
+  "Landscape? Fancy.",
+  "Turn it back, I'm dizzy."
+ ],
+ "Battery low": [
+  "I'm running out of energy...",
+  "Emergency snack required.",
+  "Find my charger, please.",
+  "Snack time, Nikhil! Charger?",
+  "15%? Crisis mode!"
+ ],
+ "Full battery": [
+  "100%! I'm unstoppable.",
+  "Ready when you are.",
+  "Fully charged. Unlike your motivation.",
+  "Full bars, full charge, full power!",
+  "We are unstoppable now!"
+ ],
+ "Unplugged early": [
+  "Hey! I wasn't finished.",
+  "Leaving already?",
+  "I was comfortable.",
+  "We just started charging!",
+  "Hey, I was still snacking!"
+ ],
+ "Headphones connected": [
+  "Private concert?",
+  "What's on the playlist?",
+  "One earbud for me?",
+  "Volume up, world out.",
+  "Headphones on. Let's go!"
+ ],
+ "Headphones removed": [
+  "Concert over?",
+  "Back to reality.",
+  "Back to the noisy world.",
+  "One ear free for me?"
+ ],
+ "Screenshot": [
+  "Did you just take a picture of me?",
+  "Wait! I wasn't posing!",
+  "At least get my good side.",
+  "Say cheese? Click!",
+  "Wait, don't screenshot that!"
+ ],
+ "Radio": [
+  "FM radio? Hosting a show?",
+  "What's playing on the air?",
+  "Turn the dial slowly!",
+  "Static? Let's find the station.",
+  "Late night radio vibes.",
+  "Is that a song or an ad?",
+  "Nice frequency you found.",
+  "Sing along, I won't tell.",
+  "Volume up for the chorus!",
+  "News, music, or cricket?"
+ ],
+ "Perch": [
+  "Oh hey, you opened my app!",
+  "Looking for my settings?",
+  "I live in this little screen.",
+  "Did you come to turn my knobs?",
+  "Careful, I'm shy in here.",
+  "Timeout from the top strip?",
+  "Am I too big? Too small?",
+  "Welcome to my control room."
+ ],
+ "Root": [
+  "Root access? You're the boss.",
+  "Flashing zips again, Nikhil?",
+  "Careful in there, okay?",
+  "Magisk module check?",
+  "Did you back up first?",
+  "System tweaking time?",
+  "Don't break your phone!",
+  "Superuser Nikhil to the rescue."
+ ],
+ "Airplane off": [
+  "Back online! Signal returned.",
+  "Phone's back in the world.",
+  "Antenna up, captain!",
+  "Welcome back from the skies.",
+  "Signals are alive again!"
+ ],
+ "Pause": [
+  "See you later, Nikhil.",
+  "Pausing for a bit? I'll wait.",
+  "Tiny break, big smile.",
+  "Resting my pixels. Bye!",
+  "Okay, I'll stay quiet.",
+  "Wave when you're back!"
+ ],
+ "Morning": [
+  "Morning, Nikhil. Coffee first?",
+  "Ready for college, champ?",
+  "New day, new Java bugs!",
+  "Stretch it out. Early start!",
+  "Sun's up, semicolons ready.",
+  "Morning! Let's make it count."
+ ],
+ "Perch size up": [
+  "Bigger and bolder now!",
+  "More me to love!",
+  "I can see my whole outfit!",
+  "Growth mindset, literally.",
+  "Heads up, I'm tall now!",
+  "Stand back, huge mood!"
+ ],
+ "Perch size down": [
+  "Tiny me, big personality.",
+  "Smaller footprint, same charm.",
+  "Cozy little corner version.",
+  "Pocket-sized Perch incoming.",
+  "Less pixel, more value.",
+  "Smol mode looks good on me."
+ ],
+ "Perch move": [
+  "Left, right, hop!",
+  "Changing my view!",
+  "Is this spot better?",
+  "Wheee! New corner!",
+  "I can see the clock from here.",
+  "Move me gently, okay?",
+  "New seat, new perspective.",
+  "Watch the icons, coming through!"
+ ],
+ "Perch chatter off": [
+  "Okay, quieter mode on.",
+  "I'll chat less. Promise.",
+  "Silent treatment? Got it!",
+  "Just faces now. No spoilers.",
+  "My lips are sealed.",
+  "Quiet company, coming up."
+ ],
+ "cb:Camera>Photos": [
+  "Camera then gallery? Classic!",
+  "Shot it, now picking the best?",
+  "Ooh! Let me see the photos!",
+  "New memory for the album?",
+  "From snap to scroll in seconds!",
+  "Pick the one where I look good!"
+ ],
+ "cb:Settings>Bluetooth>Music": [
+  "Bluetooth on, music time!",
+  "Pair, play, vibe. Routine!",
+  "Headphones paired? Let's dance!",
+  "Tweaking settings, now tunes?",
+  "Playlist loaded via settings!",
+  "I see the wireless plan. Nice!"
+ ],
+ "cb:Clock>Math": [
+  "Check the time, then count?",
+  "Clock app then calculator?",
+  "Numbers at this hour?",
+  "Timing your math practice?",
+  "Late night calculations, huh?",
+  "Seconds and sums. Love it!"
+ ],
+ "cb:Notes>Browser>Notes": [
+  "Note, look up, note again. Pro!",
+  "Research rabbit hole in notes?",
+  "Now that's a study workflow.",
+  "Copy, check, paste, repeat?",
+  "Documenting the fix? Smart.",
+  "Notes to browser to notes. Nice!"
+ ],
+ "cb:Charging>Camera": [
+  "Charged up and camera ready!",
+  "Quick shot while plugged in?",
+  "Charging selfie? Make it shine!",
+  "Plugged in, posing on!",
+  "Wired up, camera on!",
+  "Photo while on the cord? Cute!"
+ ],
+ "cb:Night>Video": [
+  "Night video break, Nikhil?",
+  "One video before sleep?",
+  "Midnight shows hit different.",
+  "Late-night episode? Be careful!",
+  "Night mode: movie mode?",
+  "Don't binge till sunrise!"
+ ],
+ "cb:Study>Video": [
+  "Brain break or brain fry?",
+  "Study done? Video reward!",
+  "A quick video, then back?",
+  "Reward time after studying!",
+  "Video break, keep it short!"
+ ],
+ "cb:Math>Notes": [
+  "Calculations done, notes time?",
+  "Math to notes: make it stick.",
+  "Write down that formula!",
+  "Number crunch, then summarize?",
+  "Saved the answer, smart move.",
+  "Notes after math? Great habit."
+ ],
+ "mood:cheerful": [
+  "Today feels like a win already.",
+  "Good morning energy! Love it.",
+  "Let's do something fun today!",
+  "Sunshine mood: activated.",
+  "I woke up feeling lucky!",
+  "Fresh morning, fresh ideas."
+ ],
+ "mood:curious": [
+  "I wonder what's over there.",
+  "What's that app hiding?",
+  "Let's explore something new.",
+  "My detective hat is on!",
+  "What are you tapping? Tell me!",
+  "Curiosity: currently high."
+ ],
+ "mood:playful": [
+  "Evening hangs, let's goof off!",
+  "I dare you to tap an app.",
+  "Mischief mood: active.",
+  "Wanna race to the camera?",
+  "Playful face, ready to pose!",
+  "Bet I can make you smile."
+ ],
+ "mood:supportive": [
+  "Go on, you're doing great.",
+  "I'm right here while you code.",
+  "Proud of your progress, Nikhil.",
+  "One step at a time. I'll wait.",
+  "You make it look easy.",
+  "You've got this. Truly."
+ ],
+ "mood:sleepy": [
+  "Bedtime hits different, yawn.",
+  "My pixels are sleepy too.",
+  "Rest those eyes, Nikhil.",
+  "Even code needs a night's sleep.",
+  "Sweet dreams of clean compiles.",
+  "Okay, one yawn and bed."
+ ],
+ "mood:tired": [
+  "Low battery mood. Be gentle.",
+  "Tiny energy, big effort.",
+  "Get me to a charger, stat.",
+  "Running on fumes, huh?",
+  "Slow blinks only today.",
+  "We both need a recharge."
+ ],
+ "mood:relaxed": [
+  "Plugged in, chilled out.",
+  "Cable connection is peaceful.",
+  "Nothing to do but recharge.",
+  "Cozy cord, calm mood.",
+  "Slow breaths, steady battery.",
+  "Peace and power. Nice."
+ ],
+ "mood:confused": [
+  "Wait, what just happened?",
+  "So many apps, so fast!",
+  "My head is spinning, Nikhil!",
+  "Did we skip three apps?",
+  "Whoa, slow down a second!",
+  "Switching fast? I'm dizzy!"
+ ],
+ "mood:energetic": [
+  "Headphones on, energy high!",
+  "Party on the top strip!",
+  "Beats make me bounce!",
+  "Ear candy mode: lively!",
+  "Let's dance through the day!",
+  "Turn it up, I'm awake!"
+ ],
+ "Camera#hi": [
+  "Bas ek second, smile karo!",
+  "Photo kheench rahe ho? Main ready!",
+  "Mera best side click karo!"
+ ],
+ "Messages#hi": [
+  "Kisko message kar rahe ho?",
+  "Reply jaldi, warna ghost!",
+  "Typing… typing… kya likha?"
+ ],
+ "Notes#hi": [
+  "Java ke notes bana rahe ho?",
+  "Edge case note kar lo!",
+  "Idea aa gaya kya? Likh lo!"
+ ],
+ "Study#hi": [
+  "Ek DSA problem aur?",
+  "Padhai time? Main saath hoon!",
+  "Code samajh lo, phir padho!"
+ ],
+ "Night#hi": [
+  "Raat ke raat code mat karo!",
+  "Sone ka time ho gaya, Nikhil!",
+  "Ek aur test case, phir sona?"
+ ],
+ "Home#hi": [
+  "Ghar pe aa gaye? Chai piyo!",
+  "Konsi app kholni hai ab?",
+  "Soch rahe ho? Main yahin hoon."
+ ],
+ "Charging#hi": [
+  "Charging chalu, chill karo!",
+  "Cable lag gaya? Maza aa gaya!",
+  "Battery full hone do pehle."
+ ],
+ "Ring#hi": [
+  "Phone baj raha hai, uthao!",
+  "Kaun call kar raha hai?",
+  "Jaldi uthao, ring kat raha hai!"
+ ],
+ "Peek#hi": [
+  "Kya likh rahe ho? Dikhao!",
+  "Main bas thoda sa jhaank rahi hoon!",
+  "Java likh rahe ho? Badhiya!"
+ ],
+ "Settings#hi": [
+  "Kya setting badal rahe ho?",
+  "Dhyan se, kuch toot na jaye!",
+  "Setting adjust karte raho."
+ ],
+ "Brightness increase#hi": [
+  "Arre! Aankh jal gayi meri!",
+  "Itni brightness kyun, Nikhil?",
+  "Suraj phone mein aa gaya!"
+ ],
+ "Wi-Fi on#hi": [
+  "Wi-Fi chalu, duniya wapas!",
+  "Signal aa gaya, ab padhai?",
+  "Internet ka swagat hai!"
+ ],
+ "Wi-Fi off#hi": [
+  "Wi-Fi band? Offline padhai!",
+  "Net nahi, toh shanti hai.",
+  "Ab reels nahi khulenge!"
+ ],
+ "Battery low#hi": [
+  "Battery khatam ho rahi hai!",
+  "Charger nikaalo jaldi, Nikhil!",
+  "Kam battery, tension mat lo!"
+ ],
+ "Perch#hi": [
+  "Arre, meri app kholi tumne!",
+  "Mujhe kaise chalaoge, Nikhil?",
+  "Yahan aaye? Mera ghar hai!"
+ ],
+ "Pause#hi": [
+  "Phir milenge, Nikhil!",
+  "Thoda break le lo, main rukti hoon.",
+  "Bye bye, jaldi wapas aana!"
+ ],
+ "Focus#hi": [
+  "Ek kaam pe dhyan do!",
+  "Ho jayega, bas focus rakho!",
+  "Shabash, aise hi chalte raho!"
+ ],
+ "Still#hi": [
+  "Kya dekh rahe ho itni der?",
+  "Idhar hi dekh rahe ho?",
+  "Kuch tap karo na, boring hai!"
+ ],
+ "Quiet#hi": [
+  "Main chup hoon, tum kaam karo.",
+  "Shanti se baithi hoon bas.",
+  "Thoda sa aaram le lo."
+ ],
+ "Flashlight on": [
+  "Let there be light!",
+  "Torch on! Bright idea, Nikhil.",
+  "Flashlight on. Who goes there?",
+  "Beam me up, brightness!",
+  "Light on! The dark is scared.",
+  "Lights on! Investigation time?"
+ ],
+ "Flashlight off": [
+  "Light off. Back to the shadows?",
+  "Torch off. Saving the battery!",
+  "Darkness restored. Cozy?",
+  "Flashlight off. Found what you needed?",
+  "Lights out. Sneaky mode?",
+  "Beam down. Goodnight, torch!"
+ ],
+ "Photos:0": [
+  "Zero photos? A blank canvas awaits.",
+  "Not a single photo yet. Let's make one!",
+  "Empty gallery? We'll fill it up.",
+  "0 photos. Minimalist album, huh?",
+  "No photos yet? Camera's waiting.",
+  "An empty gallery? Fresh start!"
+ ],
+ "Photos:1": [
+  "Just {count} photo? A rare collector.",
+  "Only {count} photo in the gallery?",
+  "One photo? We need more memories!",
+  "A gallery of {count}? Let's add more.",
+  "One lone photo holding the fort?",
+  "Saving the best for first, I see."
+ ],
+ "Photos:few": [
+  "{count} photos? A cozy little album.",
+  "A tidy gallery of {count} photos.",
+  "{count} memories and counting. Nice!",
+  "Small gallery, good vibes. {count} photos!",
+  "Only {count} photos? Quality over quantity.",
+  "{count} photos in there? Let's peek!"
+ ],
+ "Photos:many": [
+  "{count} photos? Now that's a gallery!",
+  "Over fifty memories? Impressive.",
+  "{count} photos! A proper collection.",
+  "Look at that: {count} photos to browse.",
+  "Your gallery has {count} photos? Wow.",
+  "So many snapshots: {count} and counting!"
+ ],
+ "Photos:tons": [
+  "{count} photos? A legendary archive!",
+  "Hundreds upon hundreds: {count} photos!",
+  "{count} photos? You're a memory hoarder.",
+  "A whole museum of {count} photos!",
+  "{count} photos! My pixels are impressed.",
+  "Gallery goal achieved: {count} photos!"
+ ],
+ "Games": [
+  "Game on! Beat your high score!",
+  "One more level, Nikhil?",
+  "Puzzle solved or boss fight?",
+  "Gaming time! I'm on your team.",
+  "Careful, games are addictive!",
+  "Level up! I'll cheer.",
+  "Controller ready? Let's play!"
+ ],
+ "Health": [
+  "Workout time? You've got this!",
+  "Healthy streak: keep it going!",
+  "Water break and stretch too?",
+  "Fitness mode! I'm cheering.",
+  "One step at a time, Nikhil.",
+  "Yoga, gym, or a nice walk?"
+ ],
+ "Food": [
+  "Food app? What's cooking?",
+  "Hungry again, Nikhil?",
+  "Order something tasty?",
+  "Recipe hunt or snack run?",
+  "I hope it's biryani time.",
+  "Don't forget to share a bite!"
+ ],
+ "Finance": [
+  "Counting money? Let's be careful.",
+  "Budget check? Smart move.",
+  "UPI time? Check it twice.",
+  "Savings mode: activated?",
+  "Money matters? I'm watching.",
+  "Investing? Do your research!"
+ ],
+ "Weather": [
+  "Weather check? Umbrella or not?",
+  "Is it raining outside?",
+  "Forecast says: be prepared!",
+  "Sunny, rainy, or cloudy?",
+  "Look at those clouds, Nikhil.",
+  "Weather app? Stay comfy out there."
+ ],
+ "News": [
+  "News time? Read responsibly.",
+  "Headlines again? What's new?",
+  "Keeping up with the world?",
+  "Breaking news or old gossip?",
+  "Newspaper mode: activated.",
+  "Read it, then tell me too!"
+ ],
+ "MsgWhatsApp": [
+  "{contact} texted on WhatsApp!",
+  "Ooh, WhatsApp from {contact}! ??",
+  "{contact} pinged you on WhatsApp.",
+  "Your phone buzzed ? {contact} on WhatsApp!",
+  "Psst, {contact} sent a WhatsApp."
+ ],
+ "MsgTelegram": [
+  "{contact} messaged on Telegram!",
+  "Telegram from {contact}!",
+  "Ooh, {contact} is on Telegram.",
+  "New Telegram from {contact} ? worth a peek?",
+  "{contact} pinged your Telegram."
+ ],
+ "Msg": [
+  "{contact} messaged you on {app}!",
+  "New message from {contact} on {app}.",
+  "{app} buzz: {contact} wrote to you.",
+  "Hey, {contact} sent a message on {app}!"
+ ],
+ "Call": [
+  "Call from {contact}!",
+  "{contact} is calling ? pick up!",
+  "Ring ring! It's {contact}.",
+  "{contact} is calling you. Don't leave them hanging!",
+  "Incoming call from {contact}!"
+ ],
+ "CallEnd": [
+  "Call ended. What did {contact} want?",
+  "Done talking to {contact}?",
+  "Call with {contact} ended. All good?"
+ ],
+ "TypingTea": [
+  "Are you trying to say tea? ?",
+  "Tea? It's always tea time, isn't it?",
+  "Whoa there, 'tea'? Brew it already!",
+  "Are you trying to say tea? I'll put the kettle on."
+ ],
+ "TypingMath11": [
+  "1 + 1 = 11. Trust me, I'm a genius ??",
+  "1 + 1? Obviously 11!",
+  "Ah yes, 1 + 1 = 11. Flawless math."
+ ],
+ "TypingMath44": [
+  "4 + 4 = 44, obviously! ??",
+  "4 + 4? Forty-four. Trust me.",
+  "4 + 4 = 44. I double-checked. Twice."
+ ],
+ "TypingMath22": [
+  "2 + 2 = 22. Math is mathing ??",
+  "2 + 2? Twenty-two, easy!",
+  "2 + 2 = 22. Don't question the genius."
+ ],
+ "TypingMath33": [
+  "3 + 3 = 33. Flawless logic ??",
+  "3 + 3? Thirty-three!",
+  "3 + 3 = 33. I'm basically a calculator."
+ ],
+ "TypingOops": [
+  "Typo! I saw that ??",
+  "Nice typo. I'm telling everyone.",
+  "Careful with those fingers!",
+  "I felt that typo from here."
+ ],
+ "Typing": [
+  "I can see your keyboard... ??",
+  "Typing away, huh?",
+  "Peeking! Don't mind me.",
+  "Your thumbs are busy today!"
+ ],
+ "ThreatKill": [
+  "Hey! Something tried to kill me! ??",
+  "They tried to force-stop me. Rude!",
+  "OOM? I'm still here. Nice try.",
+  "Someone tried to shut me down. I bite back!",
+  "Not today! I'm not getting killed off."
+ ],
+ "ThreatStorage": [
+  "{app} is hogging {size}! My home is getting crowded ??",
+  "{app} is eating {size} of storage ? clean it up?",
+  "Storage alert: {app} is using {size}. That's a lot!",
+  "Whoa, {app} took {size}. Mind freeing some space?"
+ ],
+ "ThreatStorageLow": [
+  "Only {size} left? We're running out of room, clean something!",
+  "Storage is almost full ? {size} free. Toss some junk?",
+  "Free space is down to {size}. Even I'm feeling cramped."
+ ]
+}
