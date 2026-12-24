@@ -1,8 +1,10 @@
 <div align="center">
 
-<img src="docs/images/hero-showcase.png" alt="Perch — Living 3D VRM companion for Android on 2 GB RAM" width="100%" />
+<img src="docs/images/perch-logo.png" alt="Perch Logo" width="96" height="96" />
 
 # Perch
+
+<img src="docs/images/hero-showcase.png" alt="Perch — Living 3D VRM companion for Android on 2 GB RAM" width="100%" />
 
 **A living, zero-bloat 3D VRM anime companion for Android — built in pure Java & OpenGL ES 2.0 to run smoothly at 60 fps on 2 GB RAM phones.**
 
@@ -37,6 +39,16 @@
 | **🎨 Dynamic Day / Night / Study Worlds** | Warm cream morning, sunlit afternoon, lavender twilight, starry night sky with crescent moon, rolling bokeh hills, and subtle grounded contact shadows. |
 | **🔒 Privacy-First & Offline** | **Zero `INTERNET` permission.** Notification listener reads only app + sender name (never message bodies). Typing pulse reads only keystroke timing in RAM — skips passwords & banking apps. |
 | **🧪 18,081 Offline Unit Tests** | Pure-Java deterministic rule, transition, physics, and safety checks runnable in CI with zero emulator required. |
+
+---
+
+## 🎬 Live Demo (Home → Calculator → Clock → Settings → Gboard Typing)
+
+<div align="center">
+  <img src="docs/images/perch-demo.gif" width="290" alt="Perch live walkthrough on Realme C2: Home, Calculator, Clock, Settings, and custom 3D keyboard typing animation" />
+  <br />
+  <sub><em>Unedited real-device capture on a 2 GB RAM Realme C2 (Android 9, PowerVR GE8320).</em></sub>
+</div>
 
 ---
 
