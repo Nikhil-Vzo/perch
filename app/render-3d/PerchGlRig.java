@@ -141,7 +141,8 @@ final class PerchGlRig {
     void setLipSyncEnabled(boolean on) { lipSyncEnabled = on; if (!on) speakRemaining = 0f; }
     boolean isSpeaking() { return lipSyncEnabled && speakRemaining > 0.01f; }
     private float kbdTapL = 0f, kbdTapR = 0f;
-    private float kbdAutoL = 0f, kbdAutoR = 0f;
+    private float kbdLastTapTime = -10f;
+    private float kbdPeekLaughAmt = 0f;
     float getHeadWorldX() { return bodyWorld[B_HEAD * 3]; }
     float getHeadWorldY() { return bodyWorld[B_HEAD * 3 + 1]; }
     float getHeadWorldZ() { return bodyWorld[B_HEAD * 3 + 2]; }
@@ -151,14 +152,16 @@ final class PerchGlRig {
     float getRightHandWorldX() { return bodyWorld[B_R_HAND * 3]; }
     float getRightHandWorldY() { return bodyWorld[B_R_HAND * 3 + 1]; }
     float getRightHandWorldZ() { return bodyWorld[B_R_HAND * 3 + 2]; }
-    float getKbdPressL() { return Math.max(kbdTapL, kbdAutoL); }
-    float getKbdPressR() { return Math.max(kbdTapR, kbdAutoR); }
+    float getKbdPressL() { return kbdTapL; }
+    float getKbdPressR() { return kbdTapR; }
     void triggerKbdTap(boolean left) {
         if (left) kbdTapL = 1.0f;
         else kbdTapR = 1.0f;
+        kbdLastTapTime = lastUpdateTime;
         impulseX += left ? -0.18f : 0.18f;
         impulseY -= 0.16f;
     }
+    private float lastUpdateTime = 0f;
     void speak(float durationSec, int seed) {
         if (!lipSyncEnabled) return;
         speakRemaining = clamp(durationSec, 0.4f, 6.0f);
@@ -855,11 +858,11 @@ final class PerchGlRig {
             setB(B_CHEST, 0.10f, 0f, 0f);
             setB(B_NECK, -0.08f, 0f, 0f);
             setB(B_HEAD, -0.08f, 0f, 0f);
-            setB(B_L_UPPER_ARM, 0.0f, -0.95f, 0.18f);
-            setB(B_L_LOWER_ARM, 0.0f, -0.45f, 0.25f);
+            setB(B_L_UPPER_ARM, 0.0f, -0.95f, 0.24f);
+            setB(B_L_LOWER_ARM, 0.0f, -0.45f, 0.28f);
             setB(B_L_HAND, 0.20f, 0.0f, -0.68f);
-            setB(B_R_UPPER_ARM, 0.0f, 0.95f, -0.18f);
-            setB(B_R_LOWER_ARM, 0.0f, 0.45f, -0.25f);
+            setB(B_R_UPPER_ARM, 0.0f, 0.95f, -0.24f);
+            setB(B_R_LOWER_ARM, 0.0f, 0.45f, -0.28f);
             setB(B_R_HAND, 0.20f, 0.0f, 0.68f);
             setHandCurl(true, 0.18f, 0.46f, 0.52f, 0.60f, 0.66f);
             setHandCurl(false, 0.18f, 0.46f, 0.52f, 0.60f, 0.66f);
@@ -961,6 +964,7 @@ final class PerchGlRig {
     void update(float dt, float time) {
         if (dt > 0.05f) dt = 0.05f;
         if (dt < 0f) dt = 0f;
+        lastUpdateTime = time;
 
         float poseLerp = 1f - (float) Math.exp(-7.5f * dt);
         float handLerp = 1f - (float) Math.exp(-11.0f * dt);
@@ -1095,28 +1099,62 @@ final class PerchGlRig {
                     eulerXYZToQuatAt(0f, 0f, sR * fR * 1.0f, rHandTgtQ, b + 4);
                 }
             } else if (curPose.equals("kbd_peek")) {
-                // Smooth 60 fps keyboard-rim typing: hands anchored ON ledge, crisp alternating taps!
-                float cyc = time % 6.4f;
-                boolean burst = (cyc < 1.8f) || (cyc > 3.1f && cyc < 4.7f);
-                float kt = time * 11.2f * (0.88f + 0.12f * energyMult);
-                kbdAutoL = burst ? Math.max(0f, (float) Math.sin(kt)) * 0.78f : 0f;
-                kbdAutoR = burst ? Math.max(0f, (float) Math.sin(kt + 3.14159265f)) * 0.78f : 0f;
-                float pressL = Math.max(kbdTapL, kbdAutoL);
-                float pressR = Math.max(kbdTapR, kbdAutoR);
+                // Real-typing-only key presses + adorable idle peek -> notice -> bend back & laugh!
+                float pressL = kbdTapL;
+                float pressR = kbdTapR;
+                boolean recentlyTyped = (time - kbdLastTapTime) < 1.8f;
+                float peekBend = 0f, lookSide = 0f, laughBack = 0f, giggle = 0f;
+                if (!recentlyTyped) {
+                    float cyc = time % 8.2f;
+                    if (cyc >= 2.0f && cyc < 2.65f) {
+                        // Phase 1: bend forward to peek at screen
+                        float u = (cyc - 2.0f) / 0.65f;
+                        peekBend = (float) Math.sin(u * 1.5707963f);
+                        lookSide = (float) Math.sin(u * 3.14159265f) * 0.14f;
+                    } else if (cyc >= 2.65f && cyc < 3.45f) {
+                        // Phase 2: hold peek, scan slightly left/right
+                        peekBend = 1.0f;
+                        lookSide = (float) Math.sin((cyc - 2.65f) * 4.5f) * 0.18f;
+                    } else if (cyc >= 3.45f && cyc < 4.45f) {
+                        // Phase 3: bend back & laugh joyfully!
+                        float u = (cyc - 3.45f) / 1.0f;
+                        float arch = (float) Math.sin(u * 3.14159265f);
+                        peekBend = Math.max(0f, 1.0f - u * 3.2f);
+                        laughBack = arch;
+                        giggle = arch * (0.55f + 0.45f * Math.abs((float) Math.sin(cyc * 18.0f)));
+                    }
+                }
+                kbdPeekLaughAmt = laughBack;
                 float bias = (pressL - pressR);
-                addRot(B_HEAD, 0.03f + (pressL + pressR) * 0.025f, bias * 0.10f + sway * 0.04f, -bias * 0.045f);
-                // Press upper arms & wrists cleanly DOWN onto the rim plane (zero side-float!).
-                addPreRot(B_L_UPPER_ARM, 0f, 0f, -pressL * 0.11f);
-                addPreRot(B_R_UPPER_ARM, 0f, 0f, pressR * 0.11f);
-                addPreRot(B_L_HAND, 0f, 0f, -pressL * 0.22f);
-                addPreRot(B_R_HAND, 0f, 0f, pressR * 0.22f);
-                // Cascading 30-finger downward key strikes (zero allocations!).
+                float bodyPitch = peekBend * 0.16f - laughBack * 0.15f;
+                addRot(B_SPINE, bodyPitch * 0.6f, lookSide * 0.35f, -giggle * 0.025f);
+                addRot(B_CHEST, bodyPitch * 0.6f + giggle * 0.03f, lookSide * 0.35f, giggle * 0.025f);
+                addRot(B_HEAD,
+                    0.04f + peekBend * 0.08f - laughBack * 0.14f + (pressL + pressR) * 0.025f,
+                    bias * 0.10f + lookSide + sway * 0.03f,
+                    -bias * 0.045f + peekBend * 0.09f - laughBack * 0.06f);
+                if (laughBack > 0.05f) {
+                    setMorphTarget(M_HAPPY, 0.42f + laughBack * 0.58f);
+                    setMorphTarget(M_SURPRISED, 0f);
+                    setMorphTarget(M_AA, giggle * 0.52f);
+                } else if (peekBend > 0.25f) {
+                    setMorphTarget(M_HAPPY, 0.30f);
+                    setMorphTarget(M_SURPRISED, peekBend * 0.42f);
+                    setMorphTarget(M_AA, 0f);
+                } else {
+                    setMorphTarget(M_HAPPY, 0.42f);
+                    setMorphTarget(M_SURPRISED, 0f);
+                    setMorphTarget(M_AA, 0f);
+                }
+                // Keep hands planted firmly ON Gboard's lip; strike down ONLY on real keystrokes!
+                addPreRot(B_L_UPPER_ARM, 0f, 0f, -pressL * 0.13f);
+                addPreRot(B_R_UPPER_ARM, 0f, 0f, pressR * 0.13f);
+                addPreRot(B_L_HAND, 0f, 0f, -pressL * 0.24f);
+                addPreRot(B_R_HAND, 0f, 0f, pressR * 0.24f);
                 float sL = -1f, sR = 1f;
                 for (int fi = 0; fi < 4; fi++) {
-                    float waveL = burst ? Math.max(0f, (float) Math.sin(kt + fi * 0.95f)) : 0f;
-                    float waveR = burst ? Math.max(0f, (float) Math.sin(kt + 3.14159265f + fi * 0.95f)) : 0f;
-                    float cL = 0.44f + fi * 0.05f + Math.max(waveL * 0.34f, kbdTapL * (fi < 2 ? 0.38f : 0.18f));
-                    float cR = 0.44f + fi * 0.05f + Math.max(waveR * 0.34f, kbdTapR * (fi < 2 ? 0.38f : 0.18f));
+                    float cL = 0.46f + fi * 0.05f + kbdTapL * (fi < 2 ? 0.40f : 0.18f);
+                    float cR = 0.46f + fi * 0.05f + kbdTapR * (fi < 2 ? 0.40f : 0.18f);
                     int b = (4 + fi * 3) * 4;
                     eulerXYZToQuatAt(0f, 0f, sL * cL * 0.72f, lHandTgtQ, b);
                     eulerXYZToQuatAt(0f, 0f, sL * cL * 0.95f, lHandTgtQ, b + 4);

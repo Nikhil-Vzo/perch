@@ -516,7 +516,7 @@ public class Main extends Activity {
   toggle("lockInteractive", "Interactive 3D lockscreen (drag to spin)", true);
   toggle("lockBubble", "Greeting bubble on lockscreen", true);
   toggle("homeTopBand", "Ambient top band on Home (fills notch area)", true);
-  label("Pose & Animation Studio (3.9.6)", 20);
+  label("Pose & Animation Studio (3.9.7)", 20);
   picker("character", "3D Character", CHARACTERS, CHARACTERS[0]);
   picker("homePose", "Home & Lock position / dance", HOME_POSES, "Auto");
   picker("animCharging", "Animation while charging", EVENT_POSES, "Happy");
@@ -1301,13 +1301,13 @@ public class Main extends Activity {
 
   int dp(int n) { return (int) (n * getResources().getDisplayMetrics().density); }
 
-  // Live 60 fps 3D VRM companion peeking behind Gboard with BOTH 30-finger hands ON the border!
+  // Live 60 fps solid 3D VRM companion peeking behind Gboard with dialogue carried down!
   void showPeekHands(int kbTop, boolean hideBehindFlight) {
    if (!p.getBoolean("peek", true) || !visible || !Settings.canDrawOverlays(this) || kbTop <= 0) { detachPeekHands(); return; }
    lastKbTop = kbTop;
-   int wpx = dp(300), hpx = dp(120);
+   int wpx = dp(310), hpx = dp(164);
    int x = Math.max(0, (Math.max(liveScreenW, 1) - wpx) / 2);
-   // Torso/face clip cleanly at kbTop; bottom LIP_OVERLAP_PX (26 px) puts curled fingers ON Gboard's top bezel!
+   // Bottom LIP_OVERLAP_PX (34 px) seats curled 3D fingertips firmly ON Gboard's top bezel!
    int y = Math.max(0, kbTop - hpx + PeekHandsView.LIP_OVERLAP_PX);
    String cid = activeCharacterId(this);
    WindowManager.LayoutParams lp = new WindowManager.LayoutParams(wpx, hpx, 2038,
@@ -1317,11 +1317,14 @@ public class Main extends Activity {
    lp.setTitle("PerchPaws");
    if (peekHands == null) {
     PeekHandsView v = new PeekHandsView(this, cid);
-    v.setAlpha(hideBehindFlight ? 0f : 1f);
+    v.setDialogue(text);
+    // Solid opaque visibility toggle (NO View.setAlpha layer fade -> ZERO black flash on PowerVR!)
+    v.setVisibility(hideBehindFlight ? View.INVISIBLE : View.VISIBLE);
     try { wm.addView(v, lp); peekHands = v; } catch (RuntimeException e) { peekHands = null; return; }
    } else {
     peekHands.setCharacter(cid);
-    if (!hideBehindFlight && !kbdFlyDown) peekHands.setAlpha(1f);
+    peekHands.setDialogue(text);
+    if (!hideBehindFlight && !kbdFlyDown) peekHands.setVisibility(View.VISIBLE);
     try { wm.updateViewLayout(peekHands, lp); } catch (RuntimeException ignored) {}
    }
   }
@@ -1555,9 +1558,8 @@ public class Main extends Activity {
   final FlyGlOverlay.Listener flyListener = new FlyGlOverlay.Listener() {
    @Override public void onFlyProgress(float reveal, boolean settled) {
     if (kbdFlyDown) {
-     final float a = Rules.clamp(reveal, 0f, 1f);
      final PeekHandsView pv = peekHands;
-     if (pv != null) pv.post(() -> { if (peekHands == pv) pv.setAlpha(a); });
+     if (pv != null && reveal >= 0.99f) pv.post(() -> { if (peekHands == pv) pv.setVisibility(View.VISIBLE); });
      if (settled) handler.post(Stage.this::finishKbdFlyDown);
      return;
     }
@@ -1650,7 +1652,7 @@ public class Main extends Activity {
     liveFlyOverlayActive = false;
     kbdFlyDown = false;
     kbdFlyUp = false;
-    if (goingDown && peekHands != null) peekHands.setAlpha(1f);
+    if (goingDown && peekHands != null) peekHands.setVisibility(View.VISIBLE);
     if (!goingDown && stripGl != null) stripGl.setActive(!panelHiddenForHome && !lounging && !keyboard);
    }
   }
@@ -1661,7 +1663,8 @@ public class Main extends Activity {
    liveFlyStripAlpha = 1f;
    if (stripRoot != null) stripRoot.setAlpha(1f);
    if (peekHands != null) {
-    peekHands.setAlpha(1f);
+    peekHands.setVisibility(View.VISIBLE);
+    peekHands.setDialogue(text);
     peekHands.triggerLanding();
    }
   }
@@ -2354,8 +2357,9 @@ public class Main extends Activity {
      postInvalidateDelayed(hudDelay);
     }
 
-    // When idle: pure serene 3D peeking scene (NO empty box or dots!)
-    if (curText.isEmpty()) return;
+    // Keep dialogue WITH her: while on keyboard, show bubble on PeekHandsView instead of top bar!
+    if (peekHands != null) peekHands.setDialogue(curText);
+    if (curText.isEmpty() || keyboard || kbdFlyDown) return;
 
     // Cute frosted-white speech bubble pill with pointer tail aiming straight at her cheek!
     float areaL = onLeft ? 284f : 18f;

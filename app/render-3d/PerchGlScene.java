@@ -576,7 +576,7 @@ public final class PerchGlScene {
             float hx = rig.getHeadWorldX();
             float hy = rig.getHeadWorldY();
             float hz = rig.getHeadWorldZ();
-            float tgtY = hy + (isA ? 0.005f : 0.012f);
+            float tgtY = hy + (isA ? 0.014f : 0.022f);
             float camZ = hz + (isA ? 1.18f : 1.24f);
             Matrix.setLookAtM(viewMat, 0, hx, tgtY + 0.11f, camZ, hx, tgtY - 0.02f, hz + 0.12f, 0f, 1f, 0f);
             Matrix.setIdentityM(modelMat, 0);
@@ -658,11 +658,12 @@ public final class PerchGlScene {
             GLES20.glDepthFunc(GLES20.GL_LEQUAL);
             GLES20.glDepthMask(true);
 
-            // Solid shaded passes (opaque HSR superpower on PowerVR GE8320!)
+            // Solid shaded passes — force opaque alpha=1.0 & depth write so hands NEVER flash black/transparent!
+            GLES20.glColorMask(true, true, true, true);
             GLES20.glUseProgram(progChar);
             GLES20.glUniformMatrix4fv(cMvp, 1, false, mvpMat, 0);
             GLES20.glUniformMatrix3fv(cModelRot, 1, false, modelRot3, 0);
-            GLES20.glUniform1f(cAlpha, alpha);
+            GLES20.glUniform1f(cAlpha, kbdPeekMode ? 1.0f : alpha);
             GLES20.glUniform1f(cNight, nightMix);
             GLES20.glUniform3f(cLight, lightDir[0], lightDir[1], lightDir[2]);
             GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
@@ -670,32 +671,37 @@ public final class PerchGlScene {
 
             boolean scissorWall = kbdPeekMode && kbdLipOverlapPx > 0;
             if (scissorWall) {
-                // Clip torso, chest, face & lower hair cleanly BEHIND Gboard's top border!
                 GLES20.glEnable(GLES20.GL_SCISSOR_TEST);
                 GLES20.glScissor(0, kbdLipOverlapPx, viewW, Math.max(1, viewH - kbdLipOverlapPx));
             }
             drawCharGroup(0, rig.bodyMesh, rig.bodyBonesBuf, texAtlas);
             drawCharGroup(1, rig.faceMesh, rig.faceBonesBuf, texAtlas);
             drawCharGroup(2, rig.hairMesh, rig.hairBonesBuf, texHair);
+            // Draw hands with backface culling on in kbdPeekMode so hollow wrist interior never renders black!
             if (scissorWall) {
-                // Unclip hands so BOTH 30-finger 3D hands physically reach OVER & press ON Gboard's rim!
                 GLES20.glDisable(GLES20.GL_SCISSOR_TEST);
+                GLES20.glEnable(GLES20.GL_CULL_FACE);
+                GLES20.glCullFace(GLES20.GL_BACK);
             }
             drawCharGroup(3, rig.lHandMesh, rig.lHandBonesBuf, texAtlas);
             drawCharGroup(4, rig.rHandMesh, rig.rHandBonesBuf, texAtlas);
+            if (scissorWall) {
+                GLES20.glDisable(GLES20.GL_CULL_FACE);
+            }
 
-            // Inverted-hull warm plum (#563B52) anime outline pass
-            // Skips Hair outline (-13,110 tris/frame!) so GE8320 cruises at 60 fps / 400 MHz;
-            // crisp Body + Hands + Face outline stays razor-sharp!
+            // Inverted-hull outline pass with depthMask(false) + polygonOffset so dark outline NEVER z-fights black onto hands!
             GLES20.glUseProgram(progOutline);
             GLES20.glUniformMatrix4fv(oMvp, 1, false, mvpMat, 0);
             GLES20.glUniform3f(oColor, 0.337f, 0.231f, 0.322f); // #563B52 warm plum
-            GLES20.glUniform1f(oAlpha, alpha * 0.92f);
+            GLES20.glUniform1f(oAlpha, kbdPeekMode ? 0.92f : (alpha * 0.92f));
             GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texAtlas);
             GLES20.glUniform1i(oTex, 0);
             GLES20.glEnable(GLES20.GL_CULL_FACE);
             GLES20.glCullFace(GLES20.GL_FRONT);
+            GLES20.glDepthMask(false);
+            GLES20.glEnable(GLES20.GL_POLYGON_OFFSET_FILL);
+            GLES20.glPolygonOffset(2.0f, 2.0f);
 
             if (scissorWall) {
                 GLES20.glEnable(GLES20.GL_SCISSOR_TEST);
@@ -704,12 +710,17 @@ public final class PerchGlScene {
             boolean liteMode = stripBustMode || kbdPeekMode;
             drawOutlineGroup(0, rig.bodyMesh, rig.bodyBonesBuf, liteMode ? 0.0018f : 0.0022f);
             drawOutlineGroup(1, rig.faceMesh, rig.faceBonesBuf, liteMode ? 0.0013f : 0.0017f);
+            // Keep scissor ON for hand outlines in kbdPeekMode so open wrist-cuff backfaces NEVER show dark!
+            if (!kbdPeekMode) {
+                drawOutlineGroup(3, rig.lHandMesh, rig.lHandBonesBuf, liteMode ? 0.0011f : 0.0014f);
+                drawOutlineGroup(4, rig.rHandMesh, rig.rHandBonesBuf, liteMode ? 0.0011f : 0.0014f);
+            }
             if (scissorWall) {
                 GLES20.glDisable(GLES20.GL_SCISSOR_TEST);
             }
-            drawOutlineGroup(3, rig.lHandMesh, rig.lHandBonesBuf, liteMode ? 0.0011f : 0.0014f);
-            drawOutlineGroup(4, rig.rHandMesh, rig.rHandBonesBuf, liteMode ? 0.0011f : 0.0014f);
 
+            GLES20.glDisable(GLES20.GL_POLYGON_OFFSET_FILL);
+            GLES20.glDepthMask(true);
             GLES20.glCullFace(GLES20.GL_BACK);
             GLES20.glDisable(GLES20.GL_CULL_FACE);
         }

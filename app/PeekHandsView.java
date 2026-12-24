@@ -3,7 +3,10 @@ package local.c2.perch;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RectF;
 import android.graphics.SurfaceTexture;
+import android.graphics.Typeface;
 import android.os.Process;
 import android.os.SystemClock;
 import android.view.Gravity;
@@ -12,23 +15,23 @@ import android.view.View;
 import android.widget.FrameLayout;
 
 /**
- * Perch 3.9.6: Real-time 60 fps live 3D keyboard companion (replaces choppy 2D PNG swaps).
- * - Layer 0 (KbdFxView): Grounded contact shadows & pastel tap ripple rings flush ON kbTop.
- * - Layer 1 (KbdGlView): Live 3D TextureView (PerchGlScene kbdPeekMode) with torso clipped
- *   BEHIND Gboard's border and BOTH 30-finger articulated 3D hands reaching ONTO the rim!
- * - Zero idle CPU/VRAM: EGL context lives strictly while keyboard is open; assets come
- *   pre-warmed straight from PerchAssetCache in milliseconds.
+ * Perch 3.9.7: Solid live 60 fps 3D keyboard companion with dialogue carried down from top bar!
+ * - Layer 0 (KbdFxView): Contact shadows + real-keystroke ripples clipped strictly ON Gboard (y >= rimY).
+ * - Layer 1 (KbdGlView): Solid opaque 3D TextureView (ZERO View.setAlpha transitions, ZERO black-flash!).
+ * - Layer 2 (KbdBubbleView): Frosted speech bubble right above her head so her dialogue travels WITH her.
  */
 final class PeekHandsView extends FrameLayout {
-    static final int LIP_OVERLAP_PX = 26;
+    static final int LIP_OVERLAP_PX = 34;
 
     private final KbdFxView fxView;
     private final KbdGlView glView;
+    private final KbdBubbleView bubbleView;
     private final PerchGlScene scene;
     private String charId;
+    private String dialogue = "";
+    private long bubbleAtMs = 0L;
     private boolean tapLeft = false;
     private long lastTapMs = 0L;
-    private long happyUntilMs = 0L;
     private int burstCount = 0;
 
     PeekHandsView(Context c, String rawCharId) {
@@ -37,15 +40,19 @@ final class PeekHandsView extends FrameLayout {
         scene = new PerchGlScene(c);
         scene.setKbdPeekMode(true, LIP_OVERLAP_PX);
         scene.setDrawBackdrop(false);
-        scene.setEnergy(0.92f);
+        scene.setEnergy(0.95f);
         scene.setCharacter(charId);
         scene.setPose("kbd_peek");
 
         fxView = new KbdFxView(c);
         glView = new KbdGlView(c);
+        bubbleView = new KbdBubbleView(c);
+        int glH = (int) (120 * c.getResources().getDisplayMetrics().density);
+        LayoutParams bottomGl = new LayoutParams(LayoutParams.MATCH_PARENT, glH, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         LayoutParams full = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT, Gravity.CENTER);
-        addView(fxView, full);
-        addView(glView, full);
+        addView(fxView, bottomGl);
+        addView(glView, bottomGl);
+        addView(bubbleView, full);
     }
 
     void setCharacter(String rawCharId) {
@@ -56,24 +63,34 @@ final class PeekHandsView extends FrameLayout {
         scene.setPose("kbd_peek");
     }
 
-    void triggerLanding() {
-        scene.triggerLanding();
+    void setDialogue(String msg) {
+        String clean = msg == null ? "" : msg;
+        if (clean.equals(dialogue)) return;
+        dialogue = clean;
+        bubbleAtMs = SystemClock.uptimeMillis();
+        bubbleView.invalidate();
     }
 
-    /** Called by PerchA11y on real keystrokes (zero text/content — animation pulse only). */
+    void triggerLanding() {
+        scene.triggerLanding();
+        setTranslationY(18f);
+        animate().translationY(0f).setDuration(240L).start();
+    }
+
+    /** Called strictly by PerchA11y on real keystrokes (zero text/content — animation pulse only). */
     void onKeystroke() {
         long now = SystemClock.uptimeMillis();
         if (now - lastTapMs > 1600L) burstCount = 0;
         lastTapMs = now;
         tapLeft = !tapLeft;
         burstCount++;
-        if (burstCount >= 10 && burstCount % 10 == 0) happyUntilMs = now + 650L;
         scene.triggerKbdTap(tapLeft);
-        if (now < happyUntilMs) scene.triggerBlink();
+        if (burstCount >= 12 && burstCount % 12 == 0) scene.triggerBlink();
         fxView.spawnRipple(scene.getKbdHandNormX(tapLeft), tapLeft, now);
     }
 
     void release() {
+        animate().cancel();
         fxView.stop();
         glView.release();
     }
@@ -85,43 +102,33 @@ final class PeekHandsView extends FrameLayout {
     }
 
     @Override protected void onDetachedFromWindow() {
+        animate().cancel();
         fxView.stop();
         glView.release();
         super.onDetachedFromWindow();
     }
 
-    /** Layer 0: Contact shadows + expanding pastel ripple rings directly ON the keyboard rim. */
+    /** Layer 0: Contact shadows + real-keystroke ripples strictly ON Gboard (y >= rimY). */
     private final class KbdFxView extends View {
         private static final int MAX_RIP = 6;
         private final float[] rx = new float[MAX_RIP];
         private final long[] rAt = new long[MAX_RIP];
-        private final int[] rCol = { 0xFFD0B2F5, 0xFFF5CC6A, 0xFFFFB8D2, 0xFFD0B2F5, 0xFFF5CC6A, 0xFFFFB8D2 };
+        private final int[] rCol = { 0xFFC59BF5, 0xFFF5C451, 0xFFFF9EC2, 0xFFC59BF5, 0xFFF5C451, 0xFFFF9EC2 };
         private int rNext = 0;
         private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
         private boolean running = false;
-        private long lastAutoL = 0L, lastAutoR = 0L;
-        private float prevPressL = 0f, prevPressR = 0f;
 
         private final Runnable tick = new Runnable() {
             @Override public void run() {
                 if (!running) return;
-                long now = SystemClock.uptimeMillis();
-                float pL = scene.getKbdPress(true);
-                float pR = scene.getKbdPress(false);
-                // Auto-spawn subtle contact ripple on peak downward tap strikes!
-                if (pL > 0.62f && prevPressL <= 0.62f && now - lastAutoL > 260L) {
-                    lastAutoL = now;
-                    spawnRipple(scene.getKbdHandNormX(true), true, now);
-                }
-                if (pR > 0.62f && prevPressR <= 0.62f && now - lastAutoR > 260L) {
-                    lastAutoR = now;
-                    spawnRipple(scene.getKbdHandNormX(false), false, now);
-                }
-                prevPressL = pL;
-                prevPressR = pR;
                 invalidate();
-                postDelayed(this, 33L);
+                long now = SystemClock.uptimeMillis();
+                boolean hasRipple = false;
+                for (int i = 0; i < MAX_RIP; i++) {
+                    if (rAt[i] > 0L && now - rAt[i] < 400L) { hasRipple = true; break; }
+                }
+                postDelayed(this, hasRipple ? 33L : 100L);
             }
         };
 
@@ -129,7 +136,7 @@ final class PeekHandsView extends FrameLayout {
             super(c);
             fill.setStyle(Paint.Style.FILL);
             ring.setStyle(Paint.Style.STROKE);
-            ring.setStrokeWidth(2.6f);
+            ring.setStrokeWidth(2.8f);
         }
 
         void spawnRipple(float normX, boolean left, long now) {
@@ -160,13 +167,11 @@ final class PeekHandsView extends FrameLayout {
             float pL = scene.getKbdPress(true);
             float pR = scene.getKbdPress(false);
 
-            // Clip strictly ON Gboard's surface (y >= rimY) so shadows/ripples never bleed above the edge!
             c.save();
             c.clipRect(0f, rimY, w, h);
-            drawContactShadow(c, lx, rimY + 12f, 40f - pL * 5f, 10f + pL * 3f, 0.16f + pL * 0.14f);
-            drawContactShadow(c, rxPos, rimY + 12f, 40f - pR * 5f, 10f + pR * 3f, 0.16f + pR * 0.14f);
+            drawContactShadow(c, lx, rimY + 14f, 40f - pL * 5f, 10f + pL * 3f, 0.16f + pL * 0.16f);
+            drawContactShadow(c, rxPos, rimY + 14f, 40f - pR * 5f, 10f + pR * 3f, 0.16f + pR * 0.16f);
 
-            // Expanding key-press ripples flush along Gboard's border directly under tapping fingertips
             long now = SystemClock.uptimeMillis();
             for (int i = 0; i < MAX_RIP; i++) {
                 long age = now - rAt[i];
@@ -174,11 +179,11 @@ final class PeekHandsView extends FrameLayout {
                 float t = age / 380f;
                 float alpha = (1f - t) * (1f - t);
                 float cx = rx[i] * w;
-                float radX = 12f + t * 32f;
-                float radY = 4f + t * 9f;
+                float radX = 12f + t * 34f;
+                float radY = 4f + t * 10f;
                 int rgb = rCol[i] & 0x00FFFFFF;
-                ring.setColor(((int) (alpha * 210f) << 24) | rgb);
-                c.drawOval(cx - radX, rimY + 10f - radY, cx + radX, rimY + 10f + radY, ring);
+                ring.setColor(((int) (alpha * 225f) << 24) | rgb);
+                c.drawOval(cx - radX, rimY + 12f - radY, cx + radX, rimY + 12f + radY, ring);
             }
             c.restore();
         }
@@ -190,7 +195,7 @@ final class PeekHandsView extends FrameLayout {
         }
     }
 
-    /** Layer 1: Live 60 fps OpenGL ES 2.0 TextureView peeking over Gboard's rim. */
+    /** Layer 1: Solid 60 fps OpenGL ES 2.0 TextureView peeking over Gboard's rim. */
     private final class KbdGlView extends TextureView implements TextureView.SurfaceTextureListener, GlHost.Callbacks {
         private final GlHost gl;
         private boolean active = false;
@@ -201,7 +206,7 @@ final class PeekHandsView extends FrameLayout {
             setOpaque(false);
             setSurfaceTextureListener(this);
             gl = new GlHost("PerchKbdGL", Process.THREAD_PRIORITY_URGENT_DISPLAY, true, this);
-            gl.setMinFrameIntervalNs(0L); // silky locked 60 fps while typing!
+            gl.setMinFrameIntervalNs(0L);
         }
 
         void setActive(boolean on) {
@@ -244,6 +249,85 @@ final class PeekHandsView extends FrameLayout {
         }
         @Override public void onGlDestroyed() {
             scene.onDestroy();
+        }
+    }
+
+    /** Layer 2: Cute frosted speech bubble travelling right above her head on the keyboard! */
+    private final class KbdBubbleView extends View {
+        private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint textP = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF rect = new RectF();
+        private final Path tail = new Path();
+
+        KbdBubbleView(Context c) {
+            super(c);
+            stroke.setStyle(Paint.Style.STROKE);
+            stroke.setStrokeWidth(2.2f);
+            textP.setTypeface(Typeface.DEFAULT_BOLD);
+            textP.setTextAlign(Paint.Align.CENTER);
+            textP.setTextSize(23f);
+            textP.setColor(0xFF3B2C44);
+        }
+
+        @Override protected void onDraw(Canvas c) {
+            String msg = dialogue;
+            if (msg == null || msg.isEmpty()) return;
+            float w = getWidth(), h = getHeight();
+            if (w <= 0f || h <= 0f) return;
+
+            long age = SystemClock.uptimeMillis() - bubbleAtMs;
+            float pop = 1f;
+            if (age >= 0L && age < 220L) {
+                float u = age / 220f;
+                pop = 0.72f + 0.28f * (1f + 2.2f * (float) Math.pow(u - 1f, 3.0) + 1.2f * (float) Math.pow(u - 1f, 2.0));
+                postInvalidateDelayed(20L);
+            }
+
+            float maxW = w - 40f;
+            float tw = textP.measureText(msg);
+            float padX = 24f;
+            float bubW = Math.min(maxW, Math.max(140f, tw + padX * 2f));
+            String line1 = msg, line2 = null;
+            if (tw > maxW - padX * 2f) {
+                int mid = msg.lastIndexOf(' ', msg.length() / 2 + 4);
+                if (mid > 3 && mid < msg.length() - 2) {
+                    line1 = msg.substring(0, mid).trim();
+                    line2 = msg.substring(mid + 1).trim();
+                }
+            }
+            float bubH = line2 == null ? 54f : 80f;
+            float cx = w * 0.5f;
+            float top = Math.max(8f, 18f);
+            float bot = top + bubH;
+
+            c.save();
+            c.scale(pop, pop, cx, bot);
+            // Soft plum drop shadow
+            fill.setColor(0x223E2D52);
+            rect.set(cx - bubW * 0.5f, top + 4f, cx + bubW * 0.5f, bot + 4f);
+            c.drawRoundRect(rect, 28f, 28f, fill);
+
+            // Frosted pearl pill + pointer tail aiming down at her head
+            fill.setColor(0xF6FFFFFF);
+            stroke.setColor(0x99BFA7E2);
+            rect.set(cx - bubW * 0.5f, top, cx + bubW * 0.5f, bot);
+            tail.reset();
+            tail.moveTo(cx - 10f, bot - 2f);
+            tail.lineTo(cx, bot + 13f);
+            tail.lineTo(cx + 10f, bot - 2f);
+            tail.close();
+            c.drawRoundRect(rect, 28f, 28f, fill);
+            c.drawPath(tail, fill);
+            c.drawRoundRect(rect, 28f, 28f, stroke);
+
+            if (line2 == null) {
+                c.drawText(line1, cx, top + bubH * 0.5f + 8f, textP);
+            } else {
+                c.drawText(line1, cx, top + 34f, textP);
+                c.drawText(line2, cx, top + 62f, textP);
+            }
+            c.restore();
         }
     }
 }

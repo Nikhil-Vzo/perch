@@ -169,7 +169,7 @@ final class FlyGlOverlay extends SurfaceView implements SurfaceHolder.Callback, 
  void startKbdArc(float sx, float sy, float sh, float ex, float ey, float eh, boolean goingDown) {
   kbdArcMode = true;
   kbdArcDown = goingDown;
-  arcDurSec = goingDown ? 0.58f : 0.46f;
+  arcDurSec = goingDown ? 0.64f : 0.50f;
   startX = sx; startY = sy; startH = sh;
   endX = ex; endY = ey; endSize = eh;
   active = true;
@@ -268,26 +268,28 @@ final class FlyGlOverlay extends SurfaceView implements SurfaceHolder.Callback, 
 
   flightTime += dtSec;
   float cx, cy, curH, progress, bankRad, flyAlpha, stripReveal;
+  float stretchX = 1f, stretchY = 1f;
   if (kbdArcMode) {
-   // Sweeping quadratic Bezier arc across open screen so the flight is 100% unmistakable!
+   // Sweeping dramatic Bezier S-arc across open screen + squash-and-stretch + glowing aura!
    float rawT = Rules.clamp(flightTime / Math.max(0.1f, arcDurSec), 0f, 1f);
-   // Smooth easeInOutCubic
    float t = rawT < 0.5f ? (4f * rawT * rawT * rawT) : (1f - (float) Math.pow(-2f * rawT + 2f, 3.0) * 0.5f);
    float side = startX < viewW * 0.5f ? 1f : -1f;
-   float midX = (startX + endX) * 0.5f + side * (kbdArcDown ? 155f : -135f);
-   float midY = (startY + endY) * 0.5f - (kbdArcDown ? 45f : 75f);
+   float midX = (startX + endX) * 0.5f + side * (kbdArcDown ? 185f : -160f);
+   float midY = (startY + endY) * 0.5f - (kbdArcDown ? 65f : 90f);
    float inv = 1f - t;
    cx = inv * inv * startX + 2f * inv * t * midX + t * t * endX;
    cy = inv * inv * startY + 2f * inv * t * midY + t * t * endY;
-   // Scale up playfully mid-air (~310 px peak!) so she reads clearly through the entire flight!
    float arcPop = (float) Math.sin(rawT * Math.PI);
-   curH = startH + (endSize - startH) * t + arcPop * (kbdArcDown ? 115f : 85f);
+   curH = startH + (endSize - startH) * t + arcPop * (kbdArcDown ? 145f : 105f);
+   stretchY = 1f + arcPop * 0.10f;
+   stretchX = 1f - arcPop * 0.06f;
    float dx = 2f * inv * (midX - startX) + 2f * t * (endX - midX);
    float dy = 2f * inv * (midY - startY) + 2f * t * (endY - midY);
-   bankRad = Rules.clamp((dx / Math.max(200f, Math.abs(dy) + 180f)) * 0.55f, -0.42f, 0.42f);
+   bankRad = Rules.clamp((dx / Math.max(180f, Math.abs(dy) + 160f)) * 0.62f, -0.46f, 0.46f);
    progress = rawT;
-   stripReveal = Rules.clamp((rawT - 0.78f) / 0.22f, 0f, 1f);
-   flyAlpha = 1f - stripReveal;
+   // Solid handoff (no translucent TextureView fade -> ZERO black flash!)
+   stripReveal = rawT >= 0.88f ? 1f : 0f;
+   flyAlpha = 1f - Rules.clamp((rawT - 0.82f) / 0.12f, 0f, 1f);
    lastStripAlpha = stripReveal;
   } else {
    flight.step(dtSec);
@@ -317,17 +319,31 @@ final class FlyGlOverlay extends SurfaceView implements SurfaceHolder.Callback, 
    if (trailCount < TRAIL_POINTS) trailCount++;
   }
 
-  // 1) Wide luminous lavender outer ribbon + warm gold core ribbon (vivid even over white apps!)
-  float ribbonBoost = kbdArcMode ? 1.48f : 1.0f;
-  drawTrail(18f * ribbonBoost * (1f - progress * 0.42f), 0.72f, 0.50f, 0.96f, 0.72f, 1f - progress * 0.52f);
-  drawTrail(7.2f * ribbonBoost * (1f - progress * 0.38f), 0.98f, 0.76f, 0.24f, 0.94f, 1f - progress * 0.42f);
+  // 1) Wide luminous violet-lavender outer ribbon + warm gold core ribbon (vivid even over white apps!)
+  float ribbonBoost = kbdArcMode ? 1.65f : 1.0f;
+  drawTrail(18f * ribbonBoost * (1f - progress * 0.38f), 0.68f, 0.45f, 0.96f, 0.78f, 1f - progress * 0.48f);
+  drawTrail(7.8f * ribbonBoost * (1f - progress * 0.34f), 0.99f, 0.74f, 0.18f, 0.96f, 1f - progress * 0.38f);
 
-  // 2) Flowing character quad with velocity-driven banking tilt
+  // 1b) Soft glowing aura halo behind flying character so she pops brightly on white & dark apps
+  if (kbdArcMode && flyAlpha > 0.05f) {
+   GLES20.glUseProgram(quadProg);
+   GLES20.glUniform2f(qScreenLoc, viewW, viewH);
+   GLES20.glUniform1i(qModeLoc, 1);
+   bindQuadAttribs();
+   float haloR = curH * 0.62f;
+   GLES20.glUniform4f(qColorLoc, 0.78f, 0.60f, 0.98f, 0.52f);
+   GLES20.glUniform1f(qAlphaLoc, flyAlpha);
+   GLES20.glUniform2f(qCenterLoc, cx, cy);
+   GLES20.glUniform4f(qRotScaleLoc, 1f, 0f, haloR, haloR);
+   GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
+  }
+
+  // 2) Flowing character quad with velocity-driven banking tilt + subtle squash-and-stretch
   if (flyTexId != 0 && flyAlpha > 0.01f) {
    GLES20.glUseProgram(quadProg);
    GLES20.glUniform2f(qScreenLoc, viewW, viewH);
    GLES20.glUniform2f(qCenterLoc, cx, cy);
-   GLES20.glUniform4f(qRotScaleLoc, (float) Math.cos(bankRad), (float) Math.sin(bankRad), curW * 0.5f, curH * 0.5f);
+   GLES20.glUniform4f(qRotScaleLoc, (float) Math.cos(bankRad), (float) Math.sin(bankRad), curW * 0.5f * stretchX, curH * 0.5f * stretchY);
    GLES20.glUniform1i(qModeLoc, 0);
    GLES20.glUniform1f(qAlphaLoc, flyAlpha);
    GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
