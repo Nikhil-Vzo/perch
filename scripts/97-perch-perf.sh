@@ -157,7 +157,7 @@ pin_perch_threads() {
     [ -r "$tdir/comm" ] || continue
     name=$(cat "$tdir/comm" 2>/dev/null)
     case "$name" in
-      PerchHomeGL|PerchStripGL|RenderThread)
+      PerchHomeGL|PerchStripGL|PerchKbdGL|PerchFlyGL|RenderThread)
         # Fast 2.001 GHz cluster (cpu0-3); GlHost/HWUI already set nice -8 natively
         taskset -p 0f "$tid" >/dev/null 2>&1 || true
         cur_ni=$(awk '{print $19}' "$tdir/stat" 2>/dev/null)

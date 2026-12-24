@@ -56,6 +56,7 @@ final class PerchAssetCache {
             boolean isA = PerchGlScene.CHAR_AVATAR_A.equals(charId);
             getTexture(ctx, isA ? PerchGlScene.ASSET_ATLAS_AVATAR_A : PerchGlScene.ASSET_ATLAS);
             getTexture(ctx, isA ? PerchGlScene.ASSET_HAIR_AVATAR_A : PerchGlScene.ASSET_HAIR);
+            getTexture(ctx, isA ? "fly_avatar_a.png" : "fly_companion.png");
         } catch (Throwable t) {
             Log.w(TAG, "Preload failed for " + charId, t);
         }

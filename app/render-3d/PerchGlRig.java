@@ -140,9 +140,25 @@ final class PerchGlRig {
     void setEnergy(float mult) { energyMult = clamp(mult, 0.4f, 1.6f); }
     void setLipSyncEnabled(boolean on) { lipSyncEnabled = on; if (!on) speakRemaining = 0f; }
     boolean isSpeaking() { return lipSyncEnabled && speakRemaining > 0.01f; }
+    private float kbdTapL = 0f, kbdTapR = 0f;
+    private float kbdAutoL = 0f, kbdAutoR = 0f;
     float getHeadWorldX() { return bodyWorld[B_HEAD * 3]; }
     float getHeadWorldY() { return bodyWorld[B_HEAD * 3 + 1]; }
     float getHeadWorldZ() { return bodyWorld[B_HEAD * 3 + 2]; }
+    float getLeftHandWorldX() { return bodyWorld[B_L_HAND * 3]; }
+    float getLeftHandWorldY() { return bodyWorld[B_L_HAND * 3 + 1]; }
+    float getLeftHandWorldZ() { return bodyWorld[B_L_HAND * 3 + 2]; }
+    float getRightHandWorldX() { return bodyWorld[B_R_HAND * 3]; }
+    float getRightHandWorldY() { return bodyWorld[B_R_HAND * 3 + 1]; }
+    float getRightHandWorldZ() { return bodyWorld[B_R_HAND * 3 + 2]; }
+    float getKbdPressL() { return Math.max(kbdTapL, kbdAutoL); }
+    float getKbdPressR() { return Math.max(kbdTapR, kbdAutoR); }
+    void triggerKbdTap(boolean left) {
+        if (left) kbdTapL = 1.0f;
+        else kbdTapR = 1.0f;
+        impulseX += left ? -0.18f : 0.18f;
+        impulseY -= 0.16f;
+    }
     void speak(float durationSec, int seed) {
         if (!lipSyncEnabled) return;
         speakRemaining = clamp(durationSec, 0.4f, 6.0f);
@@ -830,6 +846,23 @@ final class PerchGlRig {
             setB(B_R_HAND, 0.22f, -0.08f, -0.15f);
             setHandCurl(true, 0.25f, 0.42f, 0.50f, 0.62f, 0.68f);
             setHandCurl(false, 0.25f, 0.42f, 0.50f, 0.62f, 0.68f);
+        } else if (p.equals("kbd_peek")) {
+            // Verified VRM1 world-space hand placement: wrists rest right beside chin (+Z forward),
+            // palms face DOWN over keyboard top rim, fingertips physically press ON the border!
+            setMorphTarget(M_HAPPY, 0.42f);
+            setMorphTarget(M_RELAXED, 0.22f);
+            setB(B_SPINE, 0.14f, 0f, 0f);
+            setB(B_CHEST, 0.10f, 0f, 0f);
+            setB(B_NECK, -0.08f, 0f, 0f);
+            setB(B_HEAD, -0.08f, 0f, 0f);
+            setB(B_L_UPPER_ARM, 0.0f, -0.95f, 0.18f);
+            setB(B_L_LOWER_ARM, 0.0f, -0.45f, 0.25f);
+            setB(B_L_HAND, 0.20f, 0.0f, -0.68f);
+            setB(B_R_UPPER_ARM, 0.0f, 0.95f, -0.18f);
+            setB(B_R_LOWER_ARM, 0.0f, 0.45f, -0.25f);
+            setB(B_R_HAND, 0.20f, 0.0f, 0.68f);
+            setHandCurl(true, 0.18f, 0.46f, 0.52f, 0.60f, 0.66f);
+            setHandCurl(false, 0.18f, 0.46f, 0.52f, 0.60f, 0.66f);
         } else if (p.equals("rumba")) {
             setMorphTarget(M_HAPPY, 0.65f);
             setMorphTarget(M_RELAXED, 0.35f);
@@ -961,9 +994,13 @@ final class PerchGlRig {
         float sway2 = (float) Math.sin(time * 0.57f + 1.3f);
         float tapJump = (float) Math.sin(tapBounce * 3.14159265f) * 0.035f;
 
-        float hTx = hipsTx + sway * 0.011f * energy;
-        float hTy = hipsTy + breath * 0.0042f * energy + tapJump - landDip * 0.045f;
-        float hTz = hipsTz + breathSlow * 0.003f * energy;
+        boolean isKbdPeek = curPose.equals("kbd_peek");
+        float hTx = hipsTx + sway * (isKbdPeek ? 0.0028f : 0.011f) * energy;
+        float hTy = hipsTy + breath * (isKbdPeek ? 0.0018f : 0.0042f) * energy + tapJump - landDip * (isKbdPeek ? 0.022f : 0.045f);
+        float hTz = hipsTz + breathSlow * (isKbdPeek ? 0.0015f : 0.003f) * energy;
+        float kbdDecay = (float) Math.exp(-13.0f * dt);
+        kbdTapL *= kbdDecay; if (kbdTapL < 0.002f) kbdTapL = 0f;
+        kbdTapR *= kbdDecay; if (kbdTapR < 0.002f) kbdTapR = 0f;
 
         // Zero additive offsets for procedural layer
         for (int i = 0; i < frameRot.length; i++) frameRot[i] = 0f;
@@ -1056,6 +1093,37 @@ final class PerchGlRig {
                     eulerXYZToQuatAt(0f, 0f, sL * fL * 1.0f, lHandTgtQ, b + 4);
                     eulerXYZToQuatAt(0f, 0f, sR * fR * 0.8f, rHandTgtQ, b);
                     eulerXYZToQuatAt(0f, 0f, sR * fR * 1.0f, rHandTgtQ, b + 4);
+                }
+            } else if (curPose.equals("kbd_peek")) {
+                // Smooth 60 fps keyboard-rim typing: hands anchored ON ledge, crisp alternating taps!
+                float cyc = time % 6.4f;
+                boolean burst = (cyc < 1.8f) || (cyc > 3.1f && cyc < 4.7f);
+                float kt = time * 11.2f * (0.88f + 0.12f * energyMult);
+                kbdAutoL = burst ? Math.max(0f, (float) Math.sin(kt)) * 0.78f : 0f;
+                kbdAutoR = burst ? Math.max(0f, (float) Math.sin(kt + 3.14159265f)) * 0.78f : 0f;
+                float pressL = Math.max(kbdTapL, kbdAutoL);
+                float pressR = Math.max(kbdTapR, kbdAutoR);
+                float bias = (pressL - pressR);
+                addRot(B_HEAD, 0.03f + (pressL + pressR) * 0.025f, bias * 0.10f + sway * 0.04f, -bias * 0.045f);
+                // Press upper arms & wrists cleanly DOWN onto the rim plane (zero side-float!).
+                addPreRot(B_L_UPPER_ARM, 0f, 0f, -pressL * 0.11f);
+                addPreRot(B_R_UPPER_ARM, 0f, 0f, pressR * 0.11f);
+                addPreRot(B_L_HAND, 0f, 0f, -pressL * 0.22f);
+                addPreRot(B_R_HAND, 0f, 0f, pressR * 0.22f);
+                // Cascading 30-finger downward key strikes (zero allocations!).
+                float sL = -1f, sR = 1f;
+                for (int fi = 0; fi < 4; fi++) {
+                    float waveL = burst ? Math.max(0f, (float) Math.sin(kt + fi * 0.95f)) : 0f;
+                    float waveR = burst ? Math.max(0f, (float) Math.sin(kt + 3.14159265f + fi * 0.95f)) : 0f;
+                    float cL = 0.44f + fi * 0.05f + Math.max(waveL * 0.34f, kbdTapL * (fi < 2 ? 0.38f : 0.18f));
+                    float cR = 0.44f + fi * 0.05f + Math.max(waveR * 0.34f, kbdTapR * (fi < 2 ? 0.38f : 0.18f));
+                    int b = (4 + fi * 3) * 4;
+                    eulerXYZToQuatAt(0f, 0f, sL * cL * 0.72f, lHandTgtQ, b);
+                    eulerXYZToQuatAt(0f, 0f, sL * cL * 0.95f, lHandTgtQ, b + 4);
+                    eulerXYZToQuatAt(0f, 0f, sL * cL * 0.65f, lHandTgtQ, b + 8);
+                    eulerXYZToQuatAt(0f, 0f, sR * cR * 0.72f, rHandTgtQ, b);
+                    eulerXYZToQuatAt(0f, 0f, sR * cR * 0.95f, rHandTgtQ, b + 4);
+                    eulerXYZToQuatAt(0f, 0f, sR * cR * 0.65f, rHandTgtQ, b + 8);
                 }
             } else if (curPose.equals("walk")) {
                 float step = time * 4.4f * (0.85f + 0.15f * energyMult);

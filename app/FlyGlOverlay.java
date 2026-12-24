@@ -37,8 +37,12 @@ final class FlyGlOverlay extends SurfaceView implements SurfaceHolder.Callback, 
  private final Rules.FlightController flight = new Rules.FlightController();
 
  private volatile boolean active = false;
+ private volatile boolean kbdArcMode = false;
+ private volatile boolean kbdArcDown = true;
+ private volatile String flyCharId = PerchGlScene.CHAR_COMPANION;
  private volatile float startX = 360f, startY = 936f, startH = 740f;
  private volatile float endX = 119f, endY = 102f, endSize = 196f;
+ private volatile float arcDurSec = 0.58f;
  private volatile float lastStripAlpha = 0f;
  private int viewW = 720, viewH = 1560;
 
@@ -134,10 +138,15 @@ final class FlyGlOverlay extends SurfaceView implements SurfaceHolder.Callback, 
   quadBuf.put(q).position(0);
   trailVerts = ByteBuffer.allocateDirect(TRAIL_POINTS * 2 * 3 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
 
-  gl = new GlHost("PerchFlyGL", Process.THREAD_PRIORITY_DISPLAY, true, this);
+  gl = new GlHost("PerchFlyGL", Process.THREAD_PRIORITY_URGENT_DISPLAY, true, this);
+ }
+
+ void setCharacter(String charId) {
+  flyCharId = PerchGlScene.CHAR_AVATAR_A.equals(charId) ? PerchGlScene.CHAR_AVATAR_A : PerchGlScene.CHAR_COMPANION;
  }
 
  void startFlight(float sx, float sy, float sh, float ex, float ey, float es) {
+  kbdArcMode = false;
   startX = sx; startY = sy; startH = sh;
   endX = ex; endY = ey; endSize = es;
   active = true;
@@ -148,6 +157,27 @@ final class FlyGlOverlay extends SurfaceView implements SurfaceHolder.Callback, 
    @Override public void run() {
     flight.snapHome(startX, startY, startH);
     flight.startToStrip(startX, startY, startH, endX, endY, endSize);
+    trailHead = 0;
+    trailCount = 0;
+    trailSeeded = false;
+   }
+  });
+  gl.resume();
+ }
+
+ /** Dramatic, highly visible sweeping S-arc flight between top bar and keyboard rim. */
+ void startKbdArc(float sx, float sy, float sh, float ex, float ey, float eh, boolean goingDown) {
+  kbdArcMode = true;
+  kbdArcDown = goingDown;
+  arcDurSec = goingDown ? 0.58f : 0.46f;
+  startX = sx; startY = sy; startH = sh;
+  endX = ex; endY = ey; endSize = eh;
+  active = true;
+  flightTime = 0f;
+  lastStripAlpha = 0f;
+  trailSeeded = false;
+  gl.queueEvent(new Runnable() {
+   @Override public void run() {
     trailHead = 0;
     trailCount = 0;
     trailSeeded = false;
@@ -237,17 +267,40 @@ final class FlyGlOverlay extends SurfaceView implements SurfaceHolder.Callback, 
   if (!active || quadProg == 0 || trailProg == 0) return;
 
   flightTime += dtSec;
-  flight.step(dtSec);
-
-  float cx = flight.x.value;
-  float cy = flight.y.value;
-  float curH = Math.max(48f, flight.size.value);
+  float cx, cy, curH, progress, bankRad, flyAlpha, stripReveal;
+  if (kbdArcMode) {
+   // Sweeping quadratic Bezier arc across open screen so the flight is 100% unmistakable!
+   float rawT = Rules.clamp(flightTime / Math.max(0.1f, arcDurSec), 0f, 1f);
+   // Smooth easeInOutCubic
+   float t = rawT < 0.5f ? (4f * rawT * rawT * rawT) : (1f - (float) Math.pow(-2f * rawT + 2f, 3.0) * 0.5f);
+   float side = startX < viewW * 0.5f ? 1f : -1f;
+   float midX = (startX + endX) * 0.5f + side * (kbdArcDown ? 155f : -135f);
+   float midY = (startY + endY) * 0.5f - (kbdArcDown ? 45f : 75f);
+   float inv = 1f - t;
+   cx = inv * inv * startX + 2f * inv * t * midX + t * t * endX;
+   cy = inv * inv * startY + 2f * inv * t * midY + t * t * endY;
+   // Scale up playfully mid-air (~310 px peak!) so she reads clearly through the entire flight!
+   float arcPop = (float) Math.sin(rawT * Math.PI);
+   curH = startH + (endSize - startH) * t + arcPop * (kbdArcDown ? 115f : 85f);
+   float dx = 2f * inv * (midX - startX) + 2f * t * (endX - midX);
+   float dy = 2f * inv * (midY - startY) + 2f * t * (endY - midY);
+   bankRad = Rules.clamp((dx / Math.max(200f, Math.abs(dy) + 180f)) * 0.55f, -0.42f, 0.42f);
+   progress = rawT;
+   stripReveal = Rules.clamp((rawT - 0.78f) / 0.22f, 0f, 1f);
+   flyAlpha = 1f - stripReveal;
+   lastStripAlpha = stripReveal;
+  } else {
+   flight.step(dtSec);
+   cx = flight.x.value;
+   cy = flight.y.value;
+   curH = Math.max(48f, flight.size.value);
+   progress = flight.progressClamp(startY, endY);
+   bankRad = Rules.clamp(flight.bank.value, -0.45f, 0.45f);
+   stripReveal = Rules.clamp((progress - 0.72f) / 0.28f, 0f, 1f);
+   flyAlpha = 1f - stripReveal;
+   lastStripAlpha = stripReveal;
+  }
   float curW = curH * texAspect;
-  float progress = flight.progressClamp(startY, endY);
-  // Hand off smoothly to Panel strip portrait only over the final 28% of flight!
-  float stripReveal = Rules.clamp((progress - 0.72f) / 0.28f, 0f, 1f);
-  float flyAlpha = 1f - stripReveal;
-  lastStripAlpha = stripReveal;
 
   if (!trailSeeded) {
    trailSeeded = true;
@@ -264,12 +317,12 @@ final class FlyGlOverlay extends SurfaceView implements SurfaceHolder.Callback, 
    if (trailCount < TRAIL_POINTS) trailCount++;
   }
 
-  // 1) Soft lavender outer ribbon + warm gold core ribbon (zero allocs)
-  drawTrail(18f * (1f - progress * 0.45f), 0.847f, 0.761f, 0.961f, 0.58f, 1f - progress * 0.65f);
-  drawTrail(6.5f * (1f - progress * 0.4f), 1.0f, 0.902f, 0.620f, 0.82f, 1f - progress * 0.55f);
+  // 1) Wide luminous lavender outer ribbon + warm gold core ribbon (vivid even over white apps!)
+  float ribbonBoost = kbdArcMode ? 1.48f : 1.0f;
+  drawTrail(18f * ribbonBoost * (1f - progress * 0.42f), 0.72f, 0.50f, 0.96f, 0.72f, 1f - progress * 0.52f);
+  drawTrail(7.2f * ribbonBoost * (1f - progress * 0.38f), 0.98f, 0.76f, 0.24f, 0.94f, 1f - progress * 0.42f);
 
   // 2) Flowing character quad with velocity-driven banking tilt
-  float bankRad = Rules.clamp(flight.bank.value, -0.45f, 0.45f);
   if (flyTexId != 0 && flyAlpha > 0.01f) {
    GLES20.glUseProgram(quadProg);
    GLES20.glUniform2f(qScreenLoc, viewW, viewH);
@@ -305,7 +358,7 @@ final class FlyGlOverlay extends SurfaceView implements SurfaceHolder.Callback, 
    GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
   }
 
-  boolean done = !flight.active || flightTime >= 0.78f;
+  boolean done = kbdArcMode ? (flightTime >= arcDurSec + 0.02f) : (!flight.active || flightTime >= 0.78f);
   if (done) {
    lastStripAlpha = 1f;
    active = false;
@@ -354,13 +407,14 @@ final class FlyGlOverlay extends SurfaceView implements SurfaceHolder.Callback, 
  }
 
  private void loadFlyTexture() {
+  String path = PerchGlScene.CHAR_AVATAR_A.equals(flyCharId) ? "fly_avatar_a.png" : "fly_companion.png";
   Bitmap bmp = null;
-  try (InputStream is = appCtx.getAssets().open("home/fly.png")) {
-   bmp = BitmapFactory.decodeStream(is);
+  try {
+   bmp = PerchAssetCache.getTexture(appCtx, path);
   } catch (IOException e) {
-   Log.w(TAG, "home/fly.png unavailable", e);
+   Log.w(TAG, path + " unavailable", e);
   }
-  if (bmp == null) return;
+  if (bmp == null || bmp.isRecycled()) return;
   texAspect = (float) bmp.getWidth() / Math.max(1f, bmp.getHeight());
   int[] ids = new int[1];
   GLES20.glGenTextures(1, ids, 0);
@@ -371,7 +425,7 @@ final class FlyGlOverlay extends SurfaceView implements SurfaceHolder.Callback, 
   GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
   GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
   GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bmp, 0);
-  bmp.recycle();
+  // Never recycle bmp: owned & reused by PerchAssetCache!
  }
 
  private static int compileShader(int type, String src) {

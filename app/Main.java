@@ -516,7 +516,7 @@ public class Main extends Activity {
   toggle("lockInteractive", "Interactive 3D lockscreen (drag to spin)", true);
   toggle("lockBubble", "Greeting bubble on lockscreen", true);
   toggle("homeTopBand", "Ambient top band on Home (fills notch area)", true);
-  label("Pose & Animation Studio (3.9.5)", 20);
+  label("Pose & Animation Studio (3.9.6)", 20);
   picker("character", "3D Character", CHARACTERS, CHARACTERS[0]);
   picker("homePose", "Home & Lock position / dance", HOME_POSES, "Auto");
   picker("animCharging", "Animation while charging", EVENT_POSES, "Happy");
@@ -602,6 +602,8 @@ public class Main extends Activity {
   HandlerThread threatThread; Handler threatHandler;
   ContentObserver sysObserver;
   PeekHandsView peekHands; boolean handsShown = false;
+  boolean kbdFlyDown = false, kbdFlyUp = false;
+  int lastKbTop = -1;
   boolean drawerClosePending = false;
 
   long last, until, nextFun, nextBlink, session, nextBreak;
@@ -1063,7 +1065,7 @@ public class Main extends Activity {
    if (shouldHide != panelHiddenForHome) {
     panelHiddenForHome = shouldHide;
     stripRoot.setVisibility(shouldHide ? View.INVISIBLE : View.VISIBLE);
-    if (stripGl != null) stripGl.setActive(!shouldHide && !lounging);
+    if (stripGl != null) stripGl.setActive(!shouldHide && !lounging && !keyboard && !kbdFlyDown && !kbdFlyUp);
     if (!shouldHide) {
      if (stripBg != null) stripBg.invalidate();
      if (panel != null) panel.invalidate();
@@ -1299,31 +1301,38 @@ public class Main extends Activity {
 
   int dp(int n) { return (int) (n * getResources().getDisplayMetrics().density); }
 
-  // Real 3D VRM character peeking over the keyboard wall with custom alternating typing hands!
-  void showPeekHands(int kbTop) {
+  // Live 60 fps 3D VRM companion peeking behind Gboard with BOTH 30-finger hands ON the border!
+  void showPeekHands(int kbTop, boolean hideBehindFlight) {
    if (!p.getBoolean("peek", true) || !visible || !Settings.canDrawOverlays(this) || kbTop <= 0) { detachPeekHands(); return; }
-   int wpx = dp(230), hpx = dp(90);
+   lastKbTop = kbTop;
+   int wpx = dp(300), hpx = dp(120);
    int x = Math.max(0, (Math.max(liveScreenW, 1) - wpx) / 2);
-   // Bottom edge sits flush right along Gboard's top border (full fingers + smile visible, zero keys covered!).
-   int y = Math.max(0, kbTop - hpx + dp(4));
+   // Torso/face clip cleanly at kbTop; bottom LIP_OVERLAP_PX (26 px) puts curled fingers ON Gboard's top bezel!
+   int y = Math.max(0, kbTop - hpx + PeekHandsView.LIP_OVERLAP_PX);
    String cid = activeCharacterId(this);
    WindowManager.LayoutParams lp = new WindowManager.LayoutParams(wpx, hpx, 2038,
-    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT);
+    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED, PixelFormat.TRANSLUCENT);
    lp.gravity = Gravity.TOP | Gravity.LEFT;
    lp.x = x; lp.y = y;
    lp.setTitle("PerchPaws");
    if (peekHands == null) {
     PeekHandsView v = new PeekHandsView(this, cid);
+    v.setAlpha(hideBehindFlight ? 0f : 1f);
     try { wm.addView(v, lp); peekHands = v; } catch (RuntimeException e) { peekHands = null; return; }
    } else {
     peekHands.setCharacter(cid);
+    if (!hideBehindFlight && !kbdFlyDown) peekHands.setAlpha(1f);
     try { wm.updateViewLayout(peekHands, lp); } catch (RuntimeException ignored) {}
-    peekHands.invalidate();
    }
   }
 
   void detachPeekHands() {
-   if (peekHands != null) { detach(peekHands); peekHands = null; }
+   if (peekHands != null) {
+    PeekHandsView v = peekHands;
+    peekHands = null;
+    v.release();
+    detach(v);
+   }
   }
   String pickFor(String key, long t) {
    long ms = System.currentTimeMillis();
@@ -1541,11 +1550,26 @@ public class Main extends Activity {
    try { wm.updateViewLayout(stripRoot, l); lastWinH = wantH; } catch (RuntimeException ignored) {}
   }
 
-  // GLES 2.0 spring flight overlay (Home -> Top Strip)
+  // GLES 2.0 spring flight overlay (Home -> Top Strip AND Top Strip <-> Keyboard!)
   FlyGlOverlay flyOverlay;
   final FlyGlOverlay.Listener flyListener = new FlyGlOverlay.Listener() {
-   @Override public void onFlyProgress(float stripAlpha, boolean settled) {
-    liveFlyStripAlpha = stripAlpha;
+   @Override public void onFlyProgress(float reveal, boolean settled) {
+    if (kbdFlyDown) {
+     final float a = Rules.clamp(reveal, 0f, 1f);
+     final PeekHandsView pv = peekHands;
+     if (pv != null) pv.post(() -> { if (peekHands == pv) pv.setAlpha(a); });
+     if (settled) handler.post(Stage.this::finishKbdFlyDown);
+     return;
+    }
+    if (kbdFlyUp) {
+     liveFlyStripAlpha = reveal;
+     if (stripRoot != null && !panelHiddenForHome) stripRoot.post(() -> {
+      if (stripRoot != null) stripRoot.setAlpha(1f);
+     });
+     if (settled) handler.post(Stage.this::finishKbdFlyUp);
+     return;
+    }
+    liveFlyStripAlpha = reveal;
     if (stripRoot != null && !panelHiddenForHome) stripRoot.post(() -> {
      if (stripRoot != null) stripRoot.setAlpha(Rules.clamp(liveFlyStripAlpha, 0f, 1f));
     });
@@ -1573,6 +1597,7 @@ public class Main extends Activity {
     es = sharedStripSlot.size;
    }
    flyOverlay = new FlyGlOverlay(this, flyListener);
+   flyOverlay.setCharacter(activeCharacterId(this));
    liveFlyOverlayActive = true;
    liveFlyStripAlpha = 0f;
    WindowManager.LayoutParams fp = new WindowManager.LayoutParams((int) sw, (int) sh, 2038, 8 | 16 | 256 | 512, PixelFormat.TRANSLUCENT);
@@ -1590,6 +1615,65 @@ public class Main extends Activity {
     liveFlyOverlayActive = false;
     liveFlyStripAlpha = 1f;
    }
+  }
+
+  void startKbdFlight(boolean goingDown, int kbTop) {
+   if (!visible || !Settings.canDrawOverlays(this) || kbTop <= 0) return;
+   stopFly();
+   updateStripSlotFromPrefs(this);
+   float sw = Math.max(1, liveScreenW);
+   float sh = Math.max(1, liveScreenH);
+   float stripX = sharedStripSlot.cx <= sw * 0.5f ? 132f : (sw - 132f);
+   float stripY = 104f;
+   float kbdX = sw * 0.50f;
+   float kbdY = Math.max(240f, kbTop - 86f);
+   kbdFlyDown = goingDown;
+   kbdFlyUp = !goingDown;
+   if (stripGl != null) stripGl.setActive(false); // single Perch â€” never duplicate at top during flight!
+   if (stripRoot != null) stripRoot.setAlpha(1f);
+   flyOverlay = new FlyGlOverlay(this, flyListener);
+   flyOverlay.setCharacter(activeCharacterId(this));
+   liveFlyOverlayActive = true;
+   WindowManager.LayoutParams fp = new WindowManager.LayoutParams((int) sw, (int) sh, 2038, 8 | 16 | 256 | 512, PixelFormat.TRANSLUCENT);
+   fp.x = 0;
+   fp.y = -200;
+   fp.gravity = Gravity.TOP | Gravity.LEFT;
+   fp.layoutInDisplayCutoutMode = 1;
+   fp.setTitle("PerchFly");
+   try {
+    wm.addView(flyOverlay, fp);
+    if (goingDown) flyOverlay.startKbdArc(stripX, stripY, 210f, kbdX, kbdY, 224f, true);
+    else flyOverlay.startKbdArc(kbdX, kbdY, 224f, stripX, stripY, 198f, false);
+   } catch (RuntimeException ex2) {
+    flyOverlay.release();
+    flyOverlay = null;
+    liveFlyOverlayActive = false;
+    kbdFlyDown = false;
+    kbdFlyUp = false;
+    if (goingDown && peekHands != null) peekHands.setAlpha(1f);
+    if (!goingDown && stripGl != null) stripGl.setActive(!panelHiddenForHome && !lounging && !keyboard);
+   }
+  }
+
+  void finishKbdFlyDown() {
+   kbdFlyDown = false;
+   stopFly();
+   liveFlyStripAlpha = 1f;
+   if (stripRoot != null) stripRoot.setAlpha(1f);
+   if (peekHands != null) {
+    peekHands.setAlpha(1f);
+    peekHands.triggerLanding();
+   }
+  }
+
+  void finishKbdFlyUp() {
+   kbdFlyUp = false;
+   stopFly();
+   liveFlyStripAlpha = 1f;
+   if (stripRoot != null) stripRoot.setAlpha(1f);
+   if (stripGl != null) stripGl.setActive(!panelHiddenForHome && !lounging && !keyboard);
+   if (stripBg != null && !panelHiddenForHome) stripBg.invalidate();
+   if (panel != null && !panelHiddenForHome) panel.invalidate();
   }
 
   void finishFlyToStrip() {
@@ -1754,6 +1838,9 @@ public class Main extends Activity {
    lp.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
    lp.setTitle("PerchHeight"); lp.alpha = 0;
    View probe = new View(this);
+   probe.addOnLayoutChangeListener((v, l, t2, r, b, ol, ot, or2, ob) -> {
+    if ((b - t2) != (ob - ot)) wake(); // ~16 ms instant launch when keyboard opens or closes!
+   });
    if (now() < probeRetry) return;
    try { wm.addView(probe, lp); meter = probe; } catch (RuntimeException ex) { probeRetry = now() + 30000; }
   }
@@ -1778,6 +1865,7 @@ public class Main extends Activity {
 
   void hide() {
    stopFly();
+   kbdFlyDown = false; kbdFlyUp = false;
    handler.removeCallbacks(drawerCloseVerify); drawerClosePending = false;
    detachPeekHands();
    if (meter != null) { detach(meter); meter = null; }
@@ -1913,7 +2001,24 @@ public class Main extends Activity {
    } else if (imeByBounds) {
     kbTop = Math.max(0, bounds.bottom - 200);
    }
-   if (ime) showPeekHands(kbTop); else detachPeekHands();
+   if (ime) {
+    if (!keyboard) {
+     // Keyboard just opened: launch highly visible flight from top nav bar straight onto Gboard!
+     showPeekHands(kbTop, true);
+     startKbdFlight(true, kbTop);
+    } else {
+     showPeekHands(kbTop, kbdFlyDown);
+    }
+   } else {
+    if (keyboard) {
+     // Keyboard just closed: detach 3D keyboard companion & fly smoothly back up to top bar!
+     int retTop = lastKbTop > 0 ? lastKbTop : Math.max(400, (int) (resolution.y * 0.62f));
+     detachPeekHands();
+     startKbdFlight(false, retTop);
+    } else {
+     detachPeekHands();
+    }
+   }
    boolean peek = ime && !keyboard && t >= peekAfter;
    keyboard = ime;
    if (lastMinute != ms / 60000) {
@@ -1964,7 +2069,7 @@ public class Main extends Activity {
     l.y = -200; l.gravity = Gravity.TOP | Gravity.LEFT; l.layoutInDisplayCutoutMode = 1; l.setTitle("PerchStrip");
     try {
      wm.addView(stripRoot, l); visible = true; lastWinH = wantH; failures = 0; serviceState = "Running";
-     if (stripGl != null) stripGl.setActive(!panelHiddenForHome && !lounging);
+     if (stripGl != null) stripGl.setActive(!panelHiddenForHome && !lounging && !keyboard && !kbdFlyDown && !kbdFlyUp);
     }
     catch (RuntimeException ex) {
      android.util.Log.w("Perch", "Window attach failed", ex);
@@ -2029,7 +2134,7 @@ public class Main extends Activity {
    if (canLounge != lounging) {
     lounging = canLounge;
     updateWinLayout();
-    if (stripGl != null) stripGl.setActive(!panelHiddenForHome && !lounging);
+    if (stripGl != null) stripGl.setActive(!panelHiddenForHome && !lounging && !keyboard && !kbdFlyDown && !kbdFlyUp);
     if (!panelHiddenForHome) panel.invalidate();
    }
    if (until <= t) {
@@ -2145,8 +2250,8 @@ public class Main extends Activity {
     int textMain = dark ? 0xfff6efff : 0xff3b2c44;
     int textClock = dark ? 0xffcbbde4 : 0xff6e5b86;
 
-    // Sync overall overlay alpha during FLY_TO_STRIP handoff in hardware compositing
-    float stripAlpha = liveFlyOverlayActive ? Rules.clamp(liveFlyStripAlpha, 0f, 1f) : 1f;
+    // Sync overall overlay alpha during HOME->STRIP handoff only (keep top sky visible during kbd flight!)
+    float stripAlpha = (liveFlyOverlayActive && !kbdFlyDown && !kbdFlyUp) ? Rules.clamp(liveFlyStripAlpha, 0f, 1f) : 1f;
     if (stripRoot != null) stripRoot.setAlpha(stripAlpha);
     if (stripAlpha <= 0.005f) return;
 
@@ -2195,38 +2300,40 @@ public class Main extends Activity {
     if (poseChanged) { stripLastPose = pose; stripBounceAt = upMs; }
     if (stripGl != null) {
      stripGl.syncState(activeCharacterId(Stage.this), pose, curText, !onLeft, p.getBoolean("lipSync", true), textChanged, poseChanged);
-     stripGl.setActive(!panelHiddenForHome && !lounging);
+     stripGl.setActive(!panelHiddenForHome && !lounging && !keyboard && !kbdFlyDown && !kbdFlyUp);
     }
 
-    // Expressive vector anime emotion doodle beside her live 3D head
-    float dX = onLeft ? (anchorX + 94f) : (anchorX - 94f);
-    float dBob = (float) Math.sin(tSec * 2.6f) * 3.5f;
-    float tw1 = 0.45f + 0.55f * (float) Math.abs(Math.sin(tSec * 1.4f));
-    if (nap) {
-     ink.setTypeface(Typeface.DEFAULT_BOLD); ink.setTextAlign(Paint.Align.CENTER);
-     ink.setColor(dark ? 0xffdfd4f7 : 0xff7b63a3);
-     ink.setTextSize(19f); c.drawText("z", dX - 8f, 66f + dBob, ink);
-     ink.setTextSize(25f); c.drawText("Z", dX + 10f, 44f - dBob * 0.6f, ink);
-    } else if (pose.equals("think") || pose.equals("confused") || pose.equals("peek") || pose.equals("sideeye") || pose.equals("squint")) {
-     c.save();
-     c.translate(dX, 50f + dBob);
-     c.rotate(onLeft ? 14f : -14f);
-     ink.setTypeface(Typeface.DEFAULT_BOLD); ink.setTextAlign(Paint.Align.CENTER);
-     ink.setTextSize(31f); ink.setColor(dark ? 0xffe4d8fb : 0xff9d7ec9);
-     c.drawText("?", 0f, 10f, ink);
-     c.restore();
-    } else if (pose.equals("angry") || pose.equals("pout")) {
-     stripStroke.setStyle(Paint.Style.STROKE); stripStroke.setStrokeWidth(3.2f);
-     stripStroke.setStrokeCap(Paint.Cap.ROUND); stripStroke.setColor(0xffe07b8a);
-     float px = dX, py = 46f + dBob;
-     c.drawArc(px - 10f, py - 10f, px - 1f, py - 1f, -20f, 110f, false, stripStroke);
-     c.drawArc(px + 1f, py + 1f, px + 10f, py + 10f, 160f, 110f, false, stripStroke);
-    } else if (pose.equals("happy") || pose.equals("wave") || pose.equals("wave2") || pose.equals("cheer")
-      || pose.equals("excited") || pose.equals("dance") || pose.equals("doublepeace") || pose.equals("peace") || pose.equals("laugh")) {
-     drawMiniHeart(c, dX, 46f + dBob, 7.5f, dark ? 0xffe5b4f0 : 0xffb985d8);
-     drawSparkleReusable(c, ink, sparklePath, dX + (onLeft ? 18f : -18f), 64f - dBob * 0.5f, 5.5f, dark ? 0x99ffe6a6 : 0xbbffffff);
-    } else {
-     drawSparkleReusable(c, ink, sparklePath, dX, 48f + dBob, 5.5f + tw1 * 2f, dark ? 0x99e0cdf8 : 0xccffffff);
+    // Expressive vector anime emotion doodle beside her live 3D head (hidden while she's on the keyboard)
+    if (!keyboard && !kbdFlyDown && !kbdFlyUp) {
+     float dX = onLeft ? (anchorX + 94f) : (anchorX - 94f);
+     float dBob = (float) Math.sin(tSec * 2.6f) * 3.5f;
+     float tw1 = 0.45f + 0.55f * (float) Math.abs(Math.sin(tSec * 1.4f));
+     if (nap) {
+      ink.setTypeface(Typeface.DEFAULT_BOLD); ink.setTextAlign(Paint.Align.CENTER);
+      ink.setColor(dark ? 0xffdfd4f7 : 0xff7b63a3);
+      ink.setTextSize(19f); c.drawText("z", dX - 8f, 66f + dBob, ink);
+      ink.setTextSize(25f); c.drawText("Z", dX + 10f, 44f - dBob * 0.6f, ink);
+     } else if (pose.equals("think") || pose.equals("confused") || pose.equals("peek") || pose.equals("sideeye") || pose.equals("squint")) {
+      c.save();
+      c.translate(dX, 50f + dBob);
+      c.rotate(onLeft ? 14f : -14f);
+      ink.setTypeface(Typeface.DEFAULT_BOLD); ink.setTextAlign(Paint.Align.CENTER);
+      ink.setTextSize(31f); ink.setColor(dark ? 0xffe4d8fb : 0xff9d7ec9);
+      c.drawText("?", 0f, 10f, ink);
+      c.restore();
+     } else if (pose.equals("angry") || pose.equals("pout")) {
+      stripStroke.setStyle(Paint.Style.STROKE); stripStroke.setStrokeWidth(3.2f);
+      stripStroke.setStrokeCap(Paint.Cap.ROUND); stripStroke.setColor(0xffe07b8a);
+      float px = dX, py = 46f + dBob;
+      c.drawArc(px - 10f, py - 10f, px - 1f, py - 1f, -20f, 110f, false, stripStroke);
+      c.drawArc(px + 1f, py + 1f, px + 10f, py + 10f, 160f, 110f, false, stripStroke);
+     } else if (pose.equals("happy") || pose.equals("wave") || pose.equals("wave2") || pose.equals("cheer")
+       || pose.equals("excited") || pose.equals("dance") || pose.equals("doublepeace") || pose.equals("peace") || pose.equals("laugh")) {
+      drawMiniHeart(c, dX, 46f + dBob, 7.5f, dark ? 0xffe5b4f0 : 0xffb985d8);
+      drawSparkleReusable(c, ink, sparklePath, dX + (onLeft ? 18f : -18f), 64f - dBob * 0.5f, 5.5f, dark ? 0x99ffe6a6 : 0xbbffffff);
+     } else {
+      drawSparkleReusable(c, ink, sparklePath, dX, 48f + dBob, 5.5f + tw1 * 2f, dark ? 0x99e0cdf8 : 0xccffffff);
+     }
     }
 
     // Quiet corner clock at top-right (or top-left when mirrored) â€” cached once per minute!

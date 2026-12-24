@@ -62,6 +62,11 @@ public final class PerchGlScene {
     private volatile boolean drawBackdrop = true;
     private volatile boolean stripBustMode = false;
     private volatile boolean stripMirrorX = false;
+    private volatile boolean kbdPeekMode = false;
+    private volatile int kbdLipOverlapPx = 26;
+    private volatile boolean kbdTapLPending = false, kbdTapRPending = false;
+    private volatile float kbdHandLx = 0.24f, kbdHandRx = 0.76f;
+    private volatile float kbdPressL = 0f, kbdPressR = 0f;
     private volatile boolean tapPending = false;
     private volatile boolean landPending = false;
     private volatile boolean blinkPending = false;
@@ -251,6 +256,20 @@ public final class PerchGlScene {
         stripMirrorX = mirror;
     }
 
+    public void setKbdPeekMode(boolean on, int lipOverlapPx) {
+        kbdPeekMode = on;
+        kbdLipOverlapPx = Math.max(0, lipOverlapPx);
+        if (on) drawBackdrop = false;
+    }
+
+    public void triggerKbdTap(boolean left) {
+        if (left) kbdTapLPending = true;
+        else kbdTapRPending = true;
+    }
+
+    public float getKbdHandNormX(boolean left) { return left ? kbdHandLx : kbdHandRx; }
+    public float getKbdPress(boolean left) { return left ? kbdPressL : kbdPressR; }
+
     public void setTopScrim(float scrim) {
         topScrim = clamp(scrim, 0f, 0.65f);
     }
@@ -316,18 +335,19 @@ public final class PerchGlScene {
         try {
             progChar = PerchGlShaders.link(PerchGlShaders.CHAR_VS, PerchGlShaders.CHAR_FS);
             progOutline = PerchGlShaders.link(PerchGlShaders.OUTLINE_VS, PerchGlShaders.OUTLINE_FS);
-            if (!stripBustMode) {
+            boolean liteMode = stripBustMode || kbdPeekMode;
+            if (!liteMode) {
                 progSky = PerchGlShaders.link(PerchGlShaders.SKY_VS, PerchGlShaders.SKY_FS);
                 progQuad = PerchGlShaders.link(PerchGlShaders.QUAD_VS, PerchGlShaders.QUAD_FS);
             }
             lookupLocations();
 
-            if (!stripBustMode) {
+            if (!liteMode) {
                 texSparkle = createSparkleTexture();
             }
             loadCharacterAssets(pendingCharacter);
 
-            if (!stripBustMode) {
+            if (!liteMode) {
                 int[] tmp = new int[2];
                 GLES20.glGenBuffers(2, tmp, 0);
                 skyVbo = tmp[0];
@@ -357,7 +377,7 @@ public final class PerchGlScene {
         viewH = Math.max(1, height);
         GLES20.glViewport(0, 0, viewW, viewH);
         float aspect = (float) viewW / (float) viewH;
-        Matrix.perspectiveM(projMat, 0, stripBustMode ? 25f : 30f, aspect, stripBustMode ? 0.15f : 0.5f, 20f);
+        Matrix.perspectiveM(projMat, 0, (stripBustMode || kbdPeekMode) ? 26f : 30f, aspect, (stripBustMode || kbdPeekMode) ? 0.15f : 0.5f, 20f);
     }
 
     public void onDestroy() {
@@ -444,6 +464,8 @@ public final class PerchGlScene {
             blinkPending = false;
             rig.triggerBlink();
         }
+        if (kbdTapLPending) { kbdTapLPending = false; rig.triggerKbdTap(true); }
+        if (kbdTapRPending) { kbdTapRPending = false; rig.triggerKbdTap(false); }
 
         float dYaw = 0f, dPitch = 0f, impX = 0f, impY = 0f;
         boolean doDirect = false, doFling = false;
@@ -547,7 +569,28 @@ public final class PerchGlScene {
 
         // 5. Build Model-View-Projection matrix
         float aspect = (float) viewW / (float) viewH;
-        if (stripBustMode) {
+        if (kbdPeekMode) {
+            // Live 3D peeking over keyboard ledge: torso/face/hair clipped BEHIND kbTop,
+            // while both articulated 30-finger hands reach UNCLIPPED onto the keyboard top bezel!
+            boolean isA = CHAR_AVATAR_A.equals(activeCharacter);
+            float hx = rig.getHeadWorldX();
+            float hy = rig.getHeadWorldY();
+            float hz = rig.getHeadWorldZ();
+            float tgtY = hy + (isA ? 0.005f : 0.012f);
+            float camZ = hz + (isA ? 1.18f : 1.24f);
+            Matrix.setLookAtM(viewMat, 0, hx, tgtY + 0.11f, camZ, hx, tgtY - 0.02f, hz + 0.12f, 0f, 1f, 0f);
+            Matrix.setIdentityM(modelMat, 0);
+            modelRot3[0] = 1f; modelRot3[1] = 0f; modelRot3[2] = 0f;
+            modelRot3[3] = 0f; modelRot3[4] = 1f; modelRot3[5] = 0f;
+            modelRot3[6] = 0f; modelRot3[7] = 0f; modelRot3[8] = 1f;
+            Matrix.multiplyMM(mvpMat, 0, projMat, 0, viewMat, 0);
+
+            // Project live 3D hand coordinates to 0..1 view X so contact shadows track fingertips exactly!
+            kbdHandLx = projectNormX(rig.getLeftHandWorldX(), rig.getLeftHandWorldY(), rig.getLeftHandWorldZ(), 0.24f);
+            kbdHandRx = projectNormX(rig.getRightHandWorldX(), rig.getRightHandWorldY(), rig.getRightHandWorldZ(), 0.76f);
+            kbdPressL = rig.getKbdPressL();
+            kbdPressR = rig.getKbdPressR();
+        } else if (stripBustMode) {
             // Real 3D peeking bust camera:
             //   - Per-character scale so AvatarSample A matches Default's crown height & shoulder richness!
             //   - Horizontal target shift pins head at x~128 px inside the 380 px wide TextureView,
@@ -625,11 +668,21 @@ public final class PerchGlScene {
             GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
             GLES20.glUniform1i(cTex, 0);
 
+            boolean scissorWall = kbdPeekMode && kbdLipOverlapPx > 0;
+            if (scissorWall) {
+                // Clip torso, chest, face & lower hair cleanly BEHIND Gboard's top border!
+                GLES20.glEnable(GLES20.GL_SCISSOR_TEST);
+                GLES20.glScissor(0, kbdLipOverlapPx, viewW, Math.max(1, viewH - kbdLipOverlapPx));
+            }
             drawCharGroup(0, rig.bodyMesh, rig.bodyBonesBuf, texAtlas);
-            drawCharGroup(3, rig.lHandMesh, rig.lHandBonesBuf, texAtlas);
-            drawCharGroup(4, rig.rHandMesh, rig.rHandBonesBuf, texAtlas);
             drawCharGroup(1, rig.faceMesh, rig.faceBonesBuf, texAtlas);
             drawCharGroup(2, rig.hairMesh, rig.hairBonesBuf, texHair);
+            if (scissorWall) {
+                // Unclip hands so BOTH 30-finger 3D hands physically reach OVER & press ON Gboard's rim!
+                GLES20.glDisable(GLES20.GL_SCISSOR_TEST);
+            }
+            drawCharGroup(3, rig.lHandMesh, rig.lHandBonesBuf, texAtlas);
+            drawCharGroup(4, rig.rHandMesh, rig.rHandBonesBuf, texAtlas);
 
             // Inverted-hull warm plum (#563B52) anime outline pass
             // Skips Hair outline (-13,110 tris/frame!) so GE8320 cruises at 60 fps / 400 MHz;
@@ -644,16 +697,24 @@ public final class PerchGlScene {
             GLES20.glEnable(GLES20.GL_CULL_FACE);
             GLES20.glCullFace(GLES20.GL_FRONT);
 
-            drawOutlineGroup(0, rig.bodyMesh, rig.bodyBonesBuf, stripBustMode ? 0.0018f : 0.0022f);
-            drawOutlineGroup(3, rig.lHandMesh, rig.lHandBonesBuf, stripBustMode ? 0.0011f : 0.0014f);
-            drawOutlineGroup(4, rig.rHandMesh, rig.rHandBonesBuf, stripBustMode ? 0.0011f : 0.0014f);
-            drawOutlineGroup(1, rig.faceMesh, rig.faceBonesBuf, stripBustMode ? 0.0013f : 0.0017f);
+            if (scissorWall) {
+                GLES20.glEnable(GLES20.GL_SCISSOR_TEST);
+                GLES20.glScissor(0, kbdLipOverlapPx, viewW, Math.max(1, viewH - kbdLipOverlapPx));
+            }
+            boolean liteMode = stripBustMode || kbdPeekMode;
+            drawOutlineGroup(0, rig.bodyMesh, rig.bodyBonesBuf, liteMode ? 0.0018f : 0.0022f);
+            drawOutlineGroup(1, rig.faceMesh, rig.faceBonesBuf, liteMode ? 0.0013f : 0.0017f);
+            if (scissorWall) {
+                GLES20.glDisable(GLES20.GL_SCISSOR_TEST);
+            }
+            drawOutlineGroup(3, rig.lHandMesh, rig.lHandBonesBuf, liteMode ? 0.0011f : 0.0014f);
+            drawOutlineGroup(4, rig.rHandMesh, rig.rHandBonesBuf, liteMode ? 0.0011f : 0.0014f);
 
             GLES20.glCullFace(GLES20.GL_BACK);
             GLES20.glDisable(GLES20.GL_CULL_FACE);
         }
 
-        if (stripBustMode) return;
+        if (stripBustMode || kbdPeekMode) return;
 
         // 7. Tap-burst sparkles + Speech bubble (exact premultiplied alpha -> ZERO dark halos!)
         GLES20.glDisable(GLES20.GL_DEPTH_TEST);
@@ -1198,5 +1259,12 @@ public final class PerchGlScene {
 
     private static float clamp(float v, float lo, float hi) {
         return v < lo ? lo : (v > hi ? hi : v);
+    }
+
+    private float projectNormX(float wx, float wy, float wz, float fallback) {
+        float cx = mvpMat[0] * wx + mvpMat[4] * wy + mvpMat[8] * wz + mvpMat[12];
+        float cw = mvpMat[3] * wx + mvpMat[7] * wy + mvpMat[11] * wz + mvpMat[15];
+        if (Math.abs(cw) < 1e-4f) return fallback;
+        return clamp((cx / cw) * 0.5f + 0.5f, 0.05f, 0.95f);
     }
 }
