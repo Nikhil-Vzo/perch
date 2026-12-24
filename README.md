@@ -42,6 +42,29 @@
 
 ---
 
+## 🎭 Her Moods & Expressions
+
+<div align="center">
+  <img src="docs/images/moods.png" alt="Perch moods: calm, happy, teasing, playful, annoyed, flustered" width="100%" />
+</div>
+
+Perch ships with **13 sparse Face morph targets** (including all 5 vowels `aa`, `ih`, `ou`, `ee`, `oh` for live lip-sync), automatic double-blinks, gaze tracking, and **40+ reactive portrait expressions** synced to your time of day, battery state, app switches, notifications, and typing rhythm.
+
+<details>
+<summary><b>▸ All settings & customization options</b></summary>
+
+- **3D Character:** `Default (Cream Tee)` (VRM 1.0) · `AvatarSample A (Cardigan)` (VRM 0.x) — live `GLThread` hot-reload
+- **Home & Lock poses / dances:** `Auto`, `Double Peace`, `Peace`, `Standing`, `A-Shape`, `T-Shape`, `Walk`, `Typing`, `Rumba`, `Hip-Hop`, `Wave`, `Happy`, `Think`, `Nap`
+- **Event triggers:** Custom pose pickers for charging, messages/notifications, and incoming calls
+- **Energy & pacing:** `Calm` / `Lively` / `Party` energy · adaptive `60 / 30 fps` battery pacing · `0.0%` CPU pause when hidden
+- **Interactions:** Horizontal-locked Home drag-to-rotate with inertial hair whip · interactive 3D Lockscreen · custom lockscreen greeting name
+- **Speech & overlays:** 5-vowel lip-sync toggle · custom 3D keyboard typing hands · corner IST clock · Hinglish captions (optional)
+- **Privacy controls:** Opt-in notification sender-name awareness · opt-in RAM-only typing pulse (never reads passwords or banking apps) · zero `INTERNET` permission
+
+</details>
+
+---
+
 ## 🎬 Live Demo (Home → Calculator → Clock → Settings → Gboard Typing)
 
 <div align="center">
