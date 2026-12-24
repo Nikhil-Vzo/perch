@@ -21,7 +21,17 @@ import android.widget.FrameLayout;
  * - Layer 2 (KbdBubbleView): Frosted speech bubble right above her head so her dialogue travels WITH her.
  */
 final class PeekHandsView extends FrameLayout {
-    static final int LIP_OVERLAP_PX = 34;
+    static final int LIP_OVERLAP_PX = 48;
+
+    private static final String[] TYPING_LINES = {
+        "Mai bhi likhungi! Start!",
+        "Let's see kiski typing fast hai!",
+        "Speed test chalu hai!",
+        "Ohhh, itni fast typing?!",
+        "Main peeche nahi rahungi!",
+        "Race mode ON — chalo!"
+    };
+    private int typingLineIdx = 0;
 
     private final KbdFxView fxView;
     private final KbdGlView glView;
@@ -80,12 +90,19 @@ final class PeekHandsView extends FrameLayout {
     /** Called strictly by PerchA11y on real keystrokes (zero text/content — animation pulse only). */
     void onKeystroke() {
         long now = SystemClock.uptimeMillis();
-        if (now - lastTapMs > 1600L) burstCount = 0;
+        if (now - lastTapMs > 1600L) {
+            burstCount = 0;
+            // Entering a fresh typing burst: pop an energetic race/typing line!
+            setDialogue(TYPING_LINES[typingLineIdx++ % TYPING_LINES.length]);
+        }
         lastTapMs = now;
         tapLeft = !tapLeft;
         burstCount++;
         scene.triggerKbdTap(tapLeft);
-        if (burstCount >= 12 && burstCount % 12 == 0) scene.triggerBlink();
+        if (burstCount % 14 == 0) {
+            scene.triggerBlink();
+            setDialogue(TYPING_LINES[typingLineIdx++ % TYPING_LINES.length]);
+        }
         fxView.spawnRipple(scene.getKbdHandNormX(tapLeft), tapLeft, now);
     }
 
@@ -169,8 +186,9 @@ final class PeekHandsView extends FrameLayout {
 
             c.save();
             c.clipRect(0f, rimY, w, h);
-            drawContactShadow(c, lx, rimY + 14f, 40f - pL * 5f, 10f + pL * 3f, 0.16f + pL * 0.16f);
-            drawContactShadow(c, rxPos, rimY + 14f, 40f - pR * 5f, 10f + pR * 3f, 0.16f + pR * 0.16f);
+            // Soft tiny shadow directly beneath fingertips ON Gboard (never peeking above wrists!)
+            drawContactShadow(c, lx, rimY + 28f, 24f - pL * 3f, 7f + pL * 2f, 0.10f + pL * 0.14f);
+            drawContactShadow(c, rxPos, rimY + 28f, 24f - pR * 3f, 7f + pR * 2f, 0.10f + pR * 0.14f);
 
             long now = SystemClock.uptimeMillis();
             for (int i = 0; i < MAX_RIP; i++) {
@@ -183,7 +201,7 @@ final class PeekHandsView extends FrameLayout {
                 float radY = 4f + t * 10f;
                 int rgb = rCol[i] & 0x00FFFFFF;
                 ring.setColor(((int) (alpha * 225f) << 24) | rgb);
-                c.drawOval(cx - radX, rimY + 12f - radY, cx + radX, rimY + 12f + radY, ring);
+                c.drawOval(cx - radX, rimY + 26f - radY, cx + radX, rimY + 26f + radY, ring);
             }
             c.restore();
         }

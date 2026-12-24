@@ -516,7 +516,7 @@ public class Main extends Activity {
   toggle("lockInteractive", "Interactive 3D lockscreen (drag to spin)", true);
   toggle("lockBubble", "Greeting bubble on lockscreen", true);
   toggle("homeTopBand", "Ambient top band on Home (fills notch area)", true);
-  label("Pose & Animation Studio (3.9.7)", 20);
+  label("Pose & Animation Studio (3.9.8)", 20);
   picker("character", "3D Character", CHARACTERS, CHARACTERS[0]);
   picker("homePose", "Home & Lock position / dance", HOME_POSES, "Auto");
   picker("animCharging", "Animation while charging", EVENT_POSES, "Happy");
@@ -603,7 +603,7 @@ public class Main extends Activity {
   ContentObserver sysObserver;
   PeekHandsView peekHands; boolean handsShown = false;
   boolean kbdFlyDown = false, kbdFlyUp = false;
-  int lastKbTop = -1;
+  int lastKbTop = -1, lastKbLpY = -1;
   boolean drawerClosePending = false;
 
   long last, until, nextFun, nextBlink, session, nextBreak;
@@ -1320,16 +1320,20 @@ public class Main extends Activity {
     v.setDialogue(text);
     // Solid opaque visibility toggle (NO View.setAlpha layer fade -> ZERO black flash on PowerVR!)
     v.setVisibility(hideBehindFlight ? View.INVISIBLE : View.VISIBLE);
-    try { wm.addView(v, lp); peekHands = v; } catch (RuntimeException e) { peekHands = null; return; }
+    try { wm.addView(v, lp); peekHands = v; lastKbLpY = y; } catch (RuntimeException e) { peekHands = null; return; }
    } else {
     peekHands.setCharacter(cid);
     peekHands.setDialogue(text);
     if (!hideBehindFlight && !kbdFlyDown) peekHands.setVisibility(View.VISIBLE);
-    try { wm.updateViewLayout(peekHands, lp); } catch (RuntimeException ignored) {}
+    if (y != lastKbLpY) {
+     lastKbLpY = y;
+     try { wm.updateViewLayout(peekHands, lp); } catch (RuntimeException ignored) {}
+    }
    }
   }
 
   void detachPeekHands() {
+   lastKbLpY = -1;
    if (peekHands != null) {
     PeekHandsView v = peekHands;
     peekHands = null;

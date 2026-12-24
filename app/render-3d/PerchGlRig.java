@@ -1126,14 +1126,19 @@ final class PerchGlRig {
                 }
                 kbdPeekLaughAmt = laughBack;
                 float bias = (pressL - pressR);
-                float bodyPitch = peekBend * 0.16f - laughBack * 0.15f;
+                float typeCrouch = recentlyTyped ? 0.16f : 0f;
+                float bodyPitch = typeCrouch + peekBend * 0.16f - laughBack * 0.15f;
                 addRot(B_SPINE, bodyPitch * 0.6f, lookSide * 0.35f, -giggle * 0.025f);
                 addRot(B_CHEST, bodyPitch * 0.6f + giggle * 0.03f, lookSide * 0.35f, giggle * 0.025f);
                 addRot(B_HEAD,
-                    0.04f + peekBend * 0.08f - laughBack * 0.14f + (pressL + pressR) * 0.025f,
-                    bias * 0.10f + lookSide + sway * 0.03f,
-                    -bias * 0.045f + peekBend * 0.09f - laughBack * 0.06f);
-                if (laughBack > 0.05f) {
+                    0.04f + typeCrouch * 0.4f + peekBend * 0.08f - laughBack * 0.14f + (pressL + pressR) * 0.03f,
+                    bias * 0.12f + lookSide + sway * 0.03f,
+                    -bias * 0.05f + peekBend * 0.09f - laughBack * 0.06f);
+                if (recentlyTyped) {
+                    setMorphTarget(M_HAPPY, 0.68f);
+                    setMorphTarget(M_SURPRISED, 0f);
+                    setMorphTarget(M_AA, (pressL + pressR) * 0.16f);
+                } else if (laughBack > 0.05f) {
                     setMorphTarget(M_HAPPY, 0.42f + laughBack * 0.58f);
                     setMorphTarget(M_SURPRISED, 0f);
                     setMorphTarget(M_AA, giggle * 0.52f);
@@ -1146,11 +1151,11 @@ final class PerchGlRig {
                     setMorphTarget(M_SURPRISED, 0f);
                     setMorphTarget(M_AA, 0f);
                 }
-                // Keep hands planted firmly ON Gboard's lip; strike down ONLY on real keystrokes!
-                addPreRot(B_L_UPPER_ARM, 0f, 0f, -pressL * 0.13f);
-                addPreRot(B_R_UPPER_ARM, 0f, 0f, pressR * 0.13f);
-                addPreRot(B_L_HAND, 0f, 0f, -pressL * 0.24f);
-                addPreRot(B_R_HAND, 0f, 0f, pressR * 0.24f);
+                // Clank hands down ONLY when typing really happens (otherwise calm resting hands!).
+                addPreRot(B_L_UPPER_ARM, 0f, 0f, -pressL * 0.16f - (recentlyTyped ? 0.04f : 0f));
+                addPreRot(B_R_UPPER_ARM, 0f, 0f, pressR * 0.16f + (recentlyTyped ? 0.04f : 0f));
+                addPreRot(B_L_HAND, 0f, 0f, -pressL * 0.28f);
+                addPreRot(B_R_HAND, 0f, 0f, pressR * 0.28f);
                 float sL = -1f, sR = 1f;
                 for (int fi = 0; fi < 4; fi++) {
                     float cL = 0.46f + fi * 0.05f + kbdTapL * (fi < 2 ? 0.40f : 0.18f);

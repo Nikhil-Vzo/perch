@@ -1,5 +1,9 @@
 # Changelog
 
+## v3.9.8 (2026-12-25) — Hands Above Gboard Suggestion Bar, Real-Typing Crouch & Playful Race Lines
+- **Extended `LIP_OVERLAP_PX` to `48 px` (`PeekHandsView.java`):** All 10 solid 3D fingers now reach cleanly onto Gboard's suggestion/toolbar bar (`PerchPaws` verified above `InputMethod` in WindowManager z-order), with compact fingertip contact shadows strictly inside `y >= rimY` and cached `lastKbLpY` eliminating redundant `updateViewLayout()` calls.
+- **Typing-only crouch + fun race dialogue (`PerchGlRig.java`, `PeekHandsView.java`, `assets/reactions.json`):** Removed `"Kya likh rahe ho? Dikhao!"`, `"Java likh rahe ho? Badhiya!"`, and `"Ek DSA problem aur?"`. Added playful Hinglish typing-race lines (`"Mai bhi likhungi! Start!"`, `"Let's see kiski typing fast hai!"`, `"Speed test chalu hai!"`, `"Race mode ON — chalo!"`) triggered on real `PerchA11y` keystrokes alongside an active typing crouch and crisp hand clanks.
+
 ## v3.9.7 (2026-12-25) — Solid Hands, Peek-and-Laugh, Dialogue Follow & Real-Typing-Only Taps
 - **Fixed black/transparent hand glitch (`PerchGlScene.java`, `PeekHandsView.java`):** Forced opaque `alpha=1.0` + `GL_CULL_FACE` (`GL_BACK`) on keyboard hands, added `depthMask(false)` + `polygonOffset` on outlines and skipped hand inverted-hull outlines inside `kbdPeekMode` so hollow wrist-cuff backfaces never bleed dark onto Gboard. Replaced HWUI `View.setAlpha()` fading with crisp solid visibility + `translationY` landing settle.
 - **Dialogue travels WITH her (`PeekHandsView.java`, `Main.java`):** Added `KbdBubbleView` right above her head (leaving the top bar pure serene pastel sky while she's on the keyboard) and increased `LIP_OVERLAP_PX` to `34 px` so her curled fingers rest firmly ON Gboard's bezel.
