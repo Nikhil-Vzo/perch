@@ -109,6 +109,8 @@ final class PerchGlRig {
     // Expression morph weights
     private final float[] curMorph, tgtMorph, appliedMorph;
     private final float[] workFacePos;
+    // Per-instance face vertex buffer (never mutates shared Template.faceMesh.posBuf!)
+    final ByteBuffer facePosBuf;
     private final FloatBuffer facePosFloatView;
 
     // Pose & living state
@@ -211,7 +213,51 @@ final class PerchGlRig {
         return m;
     }
 
+    /** Immutable parsed P3D2 asset template shared safely across HomeWall + StripGlView. */
+    static final class Template {
+        final String attribution;
+        final float minY, maxY;
+        final int bodyBoneCount, lHandBoneCount, rHandBoneCount, faceBoneCount, hairBoneCount;
+        final short[] bodyParent, lHandParent, rHandParent, faceParent, hairParent;
+        final float[] bodyRestPos, lHandRestPos, rHandRestPos, faceRestPos, hairRestPos;
+        final float[] hairStiff, hairDrag, hairTail;
+        final byte[] hairIsTip, hairStrand;
+        final MeshData bodyMesh, lHandMesh, rHandMesh, faceMesh, hairMesh;
+        final float morphScale;
+        final MorphData[] morphs;
+
+        Template(String attr, float minY, float maxY,
+                 int bCnt, short[] bParent, float[] bRest,
+                 int lhCnt, short[] lhParent, float[] lhRest,
+                 int rhCnt, short[] rhParent, float[] rhRest,
+                 int fCnt, short[] fParent, float[] fRest,
+                 int hCnt, short[] hParent, float[] hRest,
+                 float[] hStiff, float[] hDrag, byte[] hIsTip, byte[] hStrand, float[] hTail,
+                 MeshData bodyMesh, MeshData lHandMesh, MeshData rHandMesh,
+                 MeshData faceMesh, MeshData hairMesh, float morphScale, MorphData[] morphs) {
+            this.attribution = attr; this.minY = minY; this.maxY = maxY;
+            this.bodyBoneCount = bCnt; this.bodyParent = bParent; this.bodyRestPos = bRest;
+            this.lHandBoneCount = lhCnt; this.lHandParent = lhParent; this.lHandRestPos = lhRest;
+            this.rHandBoneCount = rhCnt; this.rHandParent = rhParent; this.rHandRestPos = rhRest;
+            this.faceBoneCount = fCnt; this.faceParent = fParent; this.faceRestPos = fRest;
+            this.hairBoneCount = hCnt; this.hairParent = hParent; this.hairRestPos = hRest;
+            this.hairStiff = hStiff; this.hairDrag = hDrag; this.hairIsTip = hIsTip;
+            this.hairStrand = hStrand; this.hairTail = hTail;
+            this.bodyMesh = bodyMesh; this.lHandMesh = lHandMesh; this.rHandMesh = rHandMesh;
+            this.faceMesh = faceMesh; this.hairMesh = hairMesh;
+            this.morphScale = morphScale; this.morphs = morphs;
+        }
+    }
+
     static PerchGlRig load(InputStream rawIn) throws IOException {
+        return fromTemplate(loadTemplate(rawIn));
+    }
+
+    static PerchGlRig fromTemplate(Template t) {
+        return new PerchGlRig(t);
+    }
+
+    static Template loadTemplate(InputStream rawIn) throws IOException {
         DataInputStream in = new DataInputStream(rawIn);
         byte[] magic = new byte[4];
         in.readFully(magic);
@@ -314,34 +360,28 @@ final class PerchGlRig {
             morphs[i] = md;
         }
 
-        return new PerchGlRig(attr, minY, maxY, bCnt, bParent, bRest,
+        return new Template(attr, minY, maxY, bCnt, bParent, bRest,
             lhCnt, lhParent, lhRest, rhCnt, rhParent, rhRest,
             fCnt, fParent, fRest, hCnt, hParent, hRest, hStiff, hDrag, hIsTip, hStrand, hTail,
             bodyMesh, lHandMesh, rHandMesh, faceMesh, hairMesh, morphScale, morphs);
     }
 
-    private PerchGlRig(String attr, float minY, float maxY,
-                       int bCnt, short[] bParent, float[] bRest,
-                       int lhCnt, short[] lhParent, float[] lhRest,
-                       int rhCnt, short[] rhParent, float[] rhRest,
-                       int fCnt, short[] fParent, float[] fRest,
-                       int hCnt, short[] hParent, float[] hRest,
-                       float[] hStiff, float[] hDrag, byte[] hIsTip, byte[] hStrand, float[] hTail,
-                       MeshData bodyMesh, MeshData lHandMesh, MeshData rHandMesh,
-                       MeshData faceMesh, MeshData hairMesh, float morphScale, MorphData[] morphs) {
-        this.attribution = attr;
-        this.minY = minY;
-        this.maxY = maxY;
-        this.bodyBoneCount = bCnt; this.bodyParent = bParent; this.bodyRestPos = bRest;
-        this.lHandBoneCount = lhCnt; this.lHandParent = lhParent; this.lHandRestPos = lhRest;
-        this.rHandBoneCount = rhCnt; this.rHandParent = rhParent; this.rHandRestPos = rhRest;
-        this.faceBoneCount = fCnt; this.faceParent = fParent; this.faceRestPos = fRest;
-        this.hairBoneCount = hCnt; this.hairParent = hParent; this.hairRestPos = hRest;
-        this.hairStiff = hStiff; this.hairDrag = hDrag; this.hairIsTip = hIsTip;
-        this.hairStrand = hStrand; this.hairTail = hTail;
-        this.bodyMesh = bodyMesh; this.lHandMesh = lHandMesh; this.rHandMesh = rHandMesh;
-        this.faceMesh = faceMesh; this.hairMesh = hairMesh;
-        this.morphScale = morphScale; this.morphs = morphs;
+    private PerchGlRig(Template t) {
+        this.attribution = t.attribution;
+        this.minY = t.minY;
+        this.maxY = t.maxY;
+        int bCnt = t.bodyBoneCount, lhCnt = t.lHandBoneCount, rhCnt = t.rHandBoneCount;
+        int fCnt = t.faceBoneCount, hCnt = t.hairBoneCount;
+        this.bodyBoneCount = bCnt; this.bodyParent = t.bodyParent; this.bodyRestPos = t.bodyRestPos;
+        this.lHandBoneCount = lhCnt; this.lHandParent = t.lHandParent; this.lHandRestPos = t.lHandRestPos;
+        this.rHandBoneCount = rhCnt; this.rHandParent = t.rHandParent; this.rHandRestPos = t.rHandRestPos;
+        this.faceBoneCount = fCnt; this.faceParent = t.faceParent; this.faceRestPos = t.faceRestPos;
+        this.hairBoneCount = hCnt; this.hairParent = t.hairParent; this.hairRestPos = t.hairRestPos;
+        this.hairStiff = t.hairStiff; this.hairDrag = t.hairDrag; this.hairIsTip = t.hairIsTip;
+        this.hairStrand = t.hairStrand; this.hairTail = t.hairTail;
+        this.bodyMesh = t.bodyMesh; this.lHandMesh = t.lHandMesh; this.rHandMesh = t.rHandMesh;
+        this.faceMesh = t.faceMesh; this.hairMesh = t.hairMesh;
+        this.morphScale = t.morphScale; this.morphs = t.morphs;
         for (int i = 0; i < morphs.length; i++) morphMap.put(morphs[i].name, Integer.valueOf(i));
 
         bodyBonesBuf = ByteBuffer.allocateDirect(PerchGlShaders.MAX_BONES * 12 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
@@ -377,7 +417,10 @@ final class PerchGlRig {
 
         workFacePos = new float[faceMesh.vertCount * 3];
         System.arraycopy(faceMesh.basePos, 0, workFacePos, 0, workFacePos.length);
-        facePosFloatView = faceMesh.posBuf.asFloatBuffer();
+        facePosBuf = ByteBuffer.allocateDirect(faceMesh.posBuf.capacity()).order(ByteOrder.LITTLE_ENDIAN);
+        facePosFloatView = facePosBuf.asFloatBuffer();
+        facePosFloatView.put(workFacePos).position(0);
+        facePosBuf.position(0);
 
         setPose("idle");
         snapToTarget();
@@ -1292,7 +1335,7 @@ final class PerchGlRig {
         facePosFloatView.position(0);
         facePosFloatView.put(workFacePos);
         facePosFloatView.position(0);
-        faceMesh.posBuf.position(0);
+        facePosBuf.position(0);
         facePosDirty = true;
     }
 

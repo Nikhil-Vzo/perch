@@ -398,15 +398,14 @@ public final class PerchGlScene {
             for (int i = 0; i < 5; i++) posVbo[i] = attrVbo[i] = ibo[i] = 0;
         }
 
-        InputStream is = ctx.getAssets().open(modelPath);
-        try { rig = PerchGlRig.load(is); } finally { is.close(); }
+        rig = PerchGlRig.fromTemplate(PerchAssetCache.getTemplate(ctx, charId));
         texAtlas = loadAssetTexture(atlasPath, false);
         texHair = loadAssetTexture(hairPath, true);
-        uploadMesh(0, rig.bodyMesh, GLES20.GL_STATIC_DRAW);
-        uploadMesh(1, rig.faceMesh, GLES20.GL_DYNAMIC_DRAW);
-        uploadMesh(2, rig.hairMesh, GLES20.GL_STATIC_DRAW);
-        uploadMesh(3, rig.lHandMesh, GLES20.GL_STATIC_DRAW);
-        uploadMesh(4, rig.rHandMesh, GLES20.GL_STATIC_DRAW);
+        uploadMesh(0, rig.bodyMesh, rig.bodyMesh.posBuf, GLES20.GL_STATIC_DRAW);
+        uploadMesh(1, rig.faceMesh, rig.facePosBuf, GLES20.GL_DYNAMIC_DRAW);
+        uploadMesh(2, rig.hairMesh, rig.hairMesh.posBuf, GLES20.GL_STATIC_DRAW);
+        uploadMesh(3, rig.lHandMesh, rig.lHandMesh.posBuf, GLES20.GL_STATIC_DRAW);
+        uploadMesh(4, rig.rHandMesh, rig.rHandMesh.posBuf, GLES20.GL_STATIC_DRAW);
         activeCharacter = isA ? CHAR_AVATAR_A : CHAR_COMPANION;
         rig.setPose(pendingPose);
         poseDirty = false;
@@ -523,8 +522,8 @@ public final class PerchGlScene {
         if (rig.facePosDirty) {
             rig.facePosDirty = false;
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, posVbo[1]);
-            rig.faceMesh.posBuf.position(0);
-            GLES20.glBufferSubData(GLES20.GL_ARRAY_BUFFER, 0, rig.faceMesh.posBuf.capacity(), rig.faceMesh.posBuf);
+            rig.facePosBuf.position(0);
+            GLES20.glBufferSubData(GLES20.GL_ARRAY_BUFFER, 0, rig.facePosBuf.capacity(), rig.facePosBuf);
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
         }
 
@@ -1072,41 +1071,35 @@ public final class PerchGlScene {
     }
 
     // ---------- GL Upload Helpers ----------
-    private void uploadMesh(int gi, PerchGlRig.MeshData m, int posUsage) {
+    private void uploadMesh(int gi, PerchGlRig.MeshData m, ByteBuffer posSource, int posUsage) {
         int[] bufs = new int[3];
         GLES20.glGenBuffers(3, bufs, 0);
         posVbo[gi] = bufs[0];
         attrVbo[gi] = bufs[1];
         ibo[gi] = bufs[2];
 
+        // Use duplicate() on shared template buffers so concurrent GL threads never race on position().
+        ByteBuffer pRead = (posSource == m.posBuf) ? posSource.duplicate() : posSource;
+        pRead.position(0);
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, posVbo[gi]);
-        m.posBuf.position(0);
-        GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, m.posBuf.capacity(), m.posBuf, posUsage);
+        GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, pRead.capacity(), pRead, posUsage);
 
+        ByteBuffer aRead = m.attrBuf.duplicate();
+        aRead.position(0);
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, attrVbo[gi]);
-        m.attrBuf.position(0);
-        GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, m.attrBuf.capacity(), m.attrBuf, GLES20.GL_STATIC_DRAW);
+        GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, aRead.capacity(), aRead, GLES20.GL_STATIC_DRAW);
 
+        java.nio.ShortBuffer iRead = m.idxBuf.duplicate();
+        iRead.position(0);
         GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, ibo[gi]);
-        m.idxBuf.position(0);
-        GLES20.glBufferData(GLES20.GL_ELEMENT_ARRAY_BUFFER, m.idxBuf.capacity() * 2, m.idxBuf, GLES20.GL_STATIC_DRAW);
+        GLES20.glBufferData(GLES20.GL_ELEMENT_ARRAY_BUFFER, iRead.capacity() * 2, iRead, GLES20.GL_STATIC_DRAW);
 
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
         GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0);
     }
 
     private int loadAssetTexture(String assetPath, boolean repeatU) throws IOException {
-        BitmapFactory.Options opts = new BitmapFactory.Options();
-        opts.inScaled = false;
-        opts.inPreferredConfig = Bitmap.Config.ARGB_8888;
-        Bitmap bmp;
-        InputStream is = ctx.getAssets().open(assetPath);
-        try {
-            bmp = BitmapFactory.decodeStream(is, null, opts);
-        } finally {
-            is.close();
-        }
-        if (bmp == null) throw new IOException("Failed to decode " + assetPath);
+        Bitmap bmp = PerchAssetCache.getTexture(ctx, assetPath);
         int[] ids = new int[1];
         GLES20.glGenTextures(1, ids, 0);
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, ids[0]);
@@ -1117,7 +1110,7 @@ public final class PerchGlScene {
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
         GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bmp, 0);
         GLES20.glGenerateMipmap(GLES20.GL_TEXTURE_2D);
-        bmp.recycle();
+        // Never recycle bmp: owned & reused by PerchAssetCache!
         return ids[0];
     }
 

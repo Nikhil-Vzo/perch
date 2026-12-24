@@ -7,7 +7,7 @@ $j='C:/Program Files/Java/jdk-25.0.5.1/bin'
 $a='../companion/tools/android-9/android.jar'
 $ks='../companion/release.p12'
 $passfile='../companion/local.pass'
-$out='out/Perch-3.9.4.apk'
+$out='out/Perch-3.9.5.apk'
 New-Item -ItemType Directory -Force out | Out-Null
 if(Test-Path build){Remove-Item -Recurse -Force build}
 New-Item -Type Directory -Force build/classes,build/dex | Out-Null
@@ -31,6 +31,7 @@ $srcs=@(
  'PeekHandsView.java',
  'render-3d/PerchGlShaders.java',
  'render-3d/PerchGlRig.java',
+ 'render-3d/PerchAssetCache.java',
  'render-3d/PerchGlScene.java'
 )
 $javacArgs=@('--release','8','-Xlint:-options','-encoding','UTF-8','-classpath',$a,'-d','build/classes')+$srcs

@@ -516,7 +516,7 @@ public class Main extends Activity {
   toggle("lockInteractive", "Interactive 3D lockscreen (drag to spin)", true);
   toggle("lockBubble", "Greeting bubble on lockscreen", true);
   toggle("homeTopBand", "Ambient top band on Home (fills notch area)", true);
-  label("Pose & Animation Studio (3.9.4)", 20);
+  label("Pose & Animation Studio (3.9.5)", 20);
   picker("character", "3D Character", CHARACTERS, CHARACTERS[0]);
   picker("homePose", "Home & Lock position / dance", HOME_POSES, "Auto");
   picker("animCharging", "Animation while charging", EVENT_POSES, "Happy");
@@ -1522,6 +1522,7 @@ public class Main extends Activity {
   @Override public void onTrimMemory(int level) {
    super.onTrimMemory(level);
    if (level >= TRIM_MEMORY_RUNNING_LOW && panel != null) panel.trimUnused();
+   if (level >= TRIM_MEMORY_RUNNING_CRITICAL) PerchAssetCache.trimInactive(activeCharacterId(this));
   }
 
   void syncBridge() {
@@ -1613,6 +1614,7 @@ public class Main extends Activity {
   public void onCreate() {
    super.onCreate();
    p = prefs(this); stageInstance = this; lastActiveAt = now(); startedAt = now();
+   PerchAssetCache.preloadAsync(getApplicationContext());
    audio = getSystemService(AudioManager.class);
    powerMgr = getSystemService(PowerManager.class);
    keyguardMgr = getSystemService(KeyguardManager.class);
@@ -1811,6 +1813,7 @@ public class Main extends Activity {
    clearPendingApp();
    hide();
    if (stripGl != null) { stripGl.release(); stripGl = null; }
+   if (stripBg != null) { stripBg.release(); stripBg = null; }
    if (panel != null) panel.release();
    stageInstance = null; serviceState = "Stopped";
    picker.reset(); ctx.clear(); Rules.ExpressionEngine.resetHistory();
@@ -2111,6 +2114,8 @@ public class Main extends Activity {
    private String stripLastPose = "";
    private long stripBounceAt = 0L;
    private boolean stripLastOnLeft = true;
+   private long cachedClockMin = -1L;
+   private String cachedClockStr = "";
 
    private void drawMiniHeart(Canvas c, float cx, float cy, float s, int color) {
     sparklePath.reset();
@@ -2224,18 +2229,22 @@ public class Main extends Activity {
      drawSparkleReusable(c, ink, sparklePath, dX, 48f + dBob, 5.5f + tw1 * 2f, dark ? 0x99e0cdf8 : 0xccffffff);
     }
 
-    // Quiet corner clock at top-right (or top-left when mirrored)
+    // Quiet corner clock at top-right (or top-left when mirrored) â€” cached once per minute!
     if (p.getBoolean("cornerClock", true)) {
+     long minKey = ms / 60000L;
+     if (minKey != cachedClockMin) { cachedClockMin = minKey; cachedClockStr = Rules.clock(ms); }
      ink.setTypeface(Typeface.DEFAULT_BOLD);
      ink.setTextAlign(onLeft ? Paint.Align.RIGHT : Paint.Align.LEFT);
      ink.setTextSize(17f); ink.setColor(textClock);
-     c.drawText(Rules.clock(ms), onLeft ? (w - 18f) : 18f, 29f, ink);
+     c.drawText(cachedClockStr, onLeft ? (w - 18f) : 18f, 29f, ink);
     }
 
-    // Schedule lightweight background + doodle refresh (0.0% CPU pause when hidden!)
+    // Adaptive HUD cadence: 30 fps during bubble/pose pop-in burst, serene 10 fps at calm idle!
+    // Cuts UI + RenderThread CPU ~3x while StripGlView stays full 60/30 fps on its own GLThread.
     if (!panelHiddenForHome && stripAlpha > 0.02f) {
+     long hudDelay = (upMs - stripBounceAt < 340L) ? 33L : 100L;
      if (stripBg != null) stripBg.invalidate();
-     postInvalidateDelayed(33L);
+     postInvalidateDelayed(hudDelay);
     }
 
     // When idle: pure serene 3D peeking scene (NO empty box or dots!)
@@ -2319,19 +2328,53 @@ public class Main extends Activity {
    }
   }
 
-  // Layer 0: dreamy lavender -> lilac -> blush-cream sky gradient + bokeh + sparkles + feathered glow + rail
+  // Layer 0: pre-rendered offscreen sky/glow/rail cache + light bokeh/sparkles (zero gradient shaders per frame!)
   class StripBgView extends View {
    final Paint ink = new Paint(3);
    final Path sparklePath = new Path();
    final Rules.StripSlot slot = new Rules.StripSlot();
-   LinearGradient cachedSky, cachedShadow;
-   RadialGradient cachedGlow;
-   int cachedW = -1, cachedH = -1, cachedL = 0, cachedM = 0, cachedR = 0, cachedShH = -1;
+   Bitmap cachedStaticBmp;
+   int cachedW = -1, cachedWinH = -1, cachedH = -1, cachedL = 0, cachedM = 0, cachedR = 0;
    float cachedGlowX = -1f;
-   boolean cachedDark = false, cachedGlowDark = false;
+   boolean cachedDark = false, cachedCleanRail = false;
    final long epoch = SystemClock.uptimeMillis();
 
    StripBgView() { super(Stage.this); }
+
+   void release() {
+    if (cachedStaticBmp != null && !cachedStaticBmp.isRecycled()) cachedStaticBmp.recycle();
+    cachedStaticBmp = null;
+    cachedW = -1;
+   }
+
+   private void rebuildStaticCache(int w, int winH, int h, int skyLeft, int skyMid, int skyRight,
+                                   float anchorX, int railColor, boolean dark, boolean cleanRail) {
+    if (cachedStaticBmp == null || cachedStaticBmp.isRecycled() || cachedStaticBmp.getWidth() != w || cachedStaticBmp.getHeight() != winH) {
+     if (cachedStaticBmp != null && !cachedStaticBmp.isRecycled()) cachedStaticBmp.recycle();
+     cachedStaticBmp = Bitmap.createBitmap(w, winH, Bitmap.Config.ARGB_8888);
+    } else {
+     cachedStaticBmp.eraseColor(0);
+    }
+    Canvas sc = new Canvas(cachedStaticBmp);
+    Paint sp = new Paint(Paint.ANTI_ALIAS_FLAG);
+    sp.setShader(new LinearGradient(0, 0, w, h, new int[] { skyLeft, skyMid, skyRight },
+     new float[] { 0f, 0.56f, 1f }, Shader.TileMode.CLAMP));
+    sc.drawRect(0, 0, w, h - 1.5f, sp);
+    sp.setShader(new RadialGradient(anchorX, h * 0.56f, 128f,
+     dark ? 0x36dfd0fa : 0x70ffffff, 0x00ffffff, Shader.TileMode.CLAMP));
+    sc.drawRect(Math.max(0f, anchorX - 135f), 0f, Math.min(w, anchorX + 135f), h - 1.5f, sp);
+    sp.setShader(null);
+    sp.setColor(railColor);
+    sc.drawRect(0, h - 1.5f, w, h, sp);
+    if (cleanRail && winH > h) {
+     int shH = Math.min(winH, h + 6);
+     sp.setShader(new LinearGradient(0, h, 0, shH, dark ? 0x26000000 : 0x103f2d56, 0x00000000, Shader.TileMode.CLAMP));
+     sc.drawRect(0, h, w, shH, sp);
+    }
+    cachedW = w; cachedWinH = winH; cachedH = h;
+    cachedL = skyLeft; cachedM = skyMid; cachedR = skyRight;
+    cachedGlowX = anchorX; cachedDark = dark; cachedCleanRail = cleanRail;
+   }
 
    @Override protected void onDraw(Canvas c) {
     if (panelHiddenForHome) return;
@@ -2351,15 +2394,15 @@ public class Main extends Activity {
     int skyMid   = dark ? 0xff362b54 : (classicCream ? 0xffece2f8 : pal[1]);
     int skyRight = dark ? 0xff463561 : (classicCream ? 0xfffaf0ea : pal[1]);
     int railColor = dark ? 0x668c72b5 : 0x55bca5de;
+    slot.compute(w, h, p.getInt("size", 98), p.getInt("x", 4), p.getInt("y", 100));
+    float anchorX = slot.cx <= w * 0.5f ? 132f : (w - 132f);
 
-    if (cachedSky == null || cachedW != w || cachedH != h || cachedL != skyLeft || cachedM != skyMid || cachedR != skyRight) {
-     cachedSky = new LinearGradient(0, 0, w, h, new int[] { skyLeft, skyMid, skyRight },
-      new float[] { 0f, 0.56f, 1f }, Shader.TileMode.CLAMP);
-     cachedW = w; cachedH = h; cachedL = skyLeft; cachedM = skyMid; cachedR = skyRight;
+    if (cachedStaticBmp == null || cachedStaticBmp.isRecycled() || cachedW != w || cachedWinH != winH || cachedH != h
+      || cachedL != skyLeft || cachedM != skyMid || cachedR != skyRight || cachedGlowX != anchorX
+      || cachedDark != dark || cachedCleanRail != cleanRail) {
+     rebuildStaticCache(w, winH, h, skyLeft, skyMid, skyRight, anchorX, railColor, dark, cleanRail);
     }
-    ink.setShader(cachedSky);
-    c.drawRect(0, 0, w, h - 3, ink);
-    ink.setShader(null);
+    c.drawBitmap(cachedStaticBmp, 0f, 0f, null);
 
     float drift = (float) Math.sin(tSec * 0.45f) * 8f;
     ink.setColor(dark ? 0x16d7c4f6 : 0x44ffffff);
@@ -2374,30 +2417,6 @@ public class Main extends Activity {
     drawSparkleReusable(c, ink, sparklePath, w - 38f, 152f, 5.5f + tw1 * 3.0f, dark ? 0x70ffe8a3 : 0x99ffffff);
     drawSparkleReusable(c, ink, sparklePath, w - 82f, 128f, 3.8f + tw2 * 2.2f, dark ? 0x55d8b8f5 : 0x80c9b0eb);
     drawSparkleReusable(c, ink, sparklePath, w * 0.42f, 32f, 3.2f + tw2 * 2.0f, dark ? 0x50ffe8a3 : 0x88ffffff);
-
-    slot.compute(w, h, p.getInt("size", 98), p.getInt("x", 4), p.getInt("y", 100));
-    float anchorX = slot.cx <= w * 0.5f ? 132f : (w - 132f);
-    if (cachedGlow == null || cachedGlowX != anchorX || cachedGlowDark != dark) {
-     cachedGlow = new RadialGradient(anchorX, h * 0.56f, 128f,
-      dark ? 0x36dfd0fa : 0x70ffffff, 0x00ffffff, Shader.TileMode.CLAMP);
-     cachedGlowX = anchorX; cachedGlowDark = dark;
-    }
-    ink.setShader(cachedGlow);
-    c.drawRect(Math.max(0f, anchorX - 135f), 0f, Math.min(w, anchorX + 135f), h - 3, ink);
-    ink.setShader(null);
-
-    ink.setColor(railColor);
-    c.drawRect(0, h - 1.5f, w, h, ink);
-    if (cleanRail && winH > h) {
-     int shH = Math.min(winH, h + 6);
-     if (cachedShadow == null || cachedShH != shH || cachedDark != dark) {
-      cachedShadow = new LinearGradient(0, h, 0, shH, dark ? 0x26000000 : 0x103f2d56, 0x00000000, Shader.TileMode.CLAMP);
-      cachedShH = shH; cachedDark = dark;
-     }
-     ink.setShader(cachedShadow);
-     c.drawRect(0, h, w, shH, ink);
-     ink.setShader(null);
-    }
    }
   }
 
@@ -2425,7 +2444,7 @@ public class Main extends Activity {
     scene.setEnergy(0.78f);
     lastChar = activeCharacterId(Stage.this);
     scene.setCharacter(lastChar);
-    gl = new GlHost("PerchStripGL", android.os.Process.THREAD_PRIORITY_DISPLAY, true, this);
+    gl = new GlHost("PerchStripGL", android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY, true, this);
     gl.setMinFrameIntervalNs(31_000_000L);
    }
 
@@ -2605,10 +2624,11 @@ public class Main extends Activity {
     lastTouchEnabled = prefs(HomeWall.this).getBoolean("homeRotate", true);
     setTouchEventsEnabled(lastTouchEnabled); // Horizontal-locked drag-to-rotate; vertical swipes stay clean!
     setOffsetNotificationsEnabled(true);
+    PerchAssetCache.preloadAsync(HomeWall.this);
     scene = new PerchGlScene(HomeWall.this);
     scene.setDrawBackdrop(true);
     scene.setTransform(0.5f, 0.86f, 0.57f, 0f, 1f);
-    gl = new GlHost("PerchHomeGL", android.os.Process.THREAD_PRIORITY_DISPLAY, false, this);
+    gl = new GlHost("PerchHomeGL", android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY, false, this);
    }
 
    @Override public void onDestroy() {
