@@ -1,53 +1,53 @@
-$ErrorActionPreference = 'Stop'
+$ErrorActionPreference='Stop'
 Set-Location $PSScriptRoot
-# Open-source builder for Perch v3.9.3 (pure Java + GLES 2.0, zero native .so).
-# Set ANDROID_HOME, JAVA_HOME, and optionally KEYSTORE_PATH / KEYSTORE_PASS_FILE.
-# If KEYSTORE_PATH is unset, a local debug.keystore is auto-created (ignored by git).
-
-$sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { throw 'Set ANDROID_HOME to your Android SDK path.' }
-$btDir = Get-ChildItem "$sdk\build-tools" -Directory | Sort-Object Name -Descending | Select-Object -First 1
-if (-not $btDir) { throw "No build-tools found under $sdk\build-tools" }
-$b = $btDir.FullName
-$a = "$sdk\platforms\android-28\android.jar"
-if (-not (Test-Path $a)) {
-  $plat = Get-ChildItem "$sdk\platforms" -Directory | Sort-Object Name -Descending | Select-Object -First 1
-  $a = "$($plat.FullName)\android.jar"
-}
-$j = if ($env:JAVA_HOME) { "$env:JAVA_HOME\bin" } else { 'java' }
-$javac = if ($env:JAVA_HOME) { "$env:JAVA_HOME\bin\javac.exe" } else { 'javac' }
-$jar   = if ($env:JAVA_HOME) { "$env:JAVA_HOME\bin\jar.exe" }   else { 'jar' }
-$kt    = if ($env:JAVA_HOME) { "$env:JAVA_HOME\bin\keytool.exe" } else { 'keytool' }
-$javaE = if ($env:JAVA_HOME) { "$env:JAVA_HOME\bin\java.exe" } else { 'java' }
-
-$ks = $env:KEYSTORE_PATH
-$passArg = $null
-if (-not $ks) {
-  $ks = "$PSScriptRoot\debug.keystore"
-  if (-not (Test-Path $ks)) {
-    & $kt -genkeypair -v -keystore $ks -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Perch Debug,O=OpenSource,C=US"
-  }
-  $passArg = 'pass:android'
-} elseif ($env:KEYSTORE_PASS_FILE) {
-  $passArg = "file:$($env:KEYSTORE_PASS_FILE)"
-} else {
-  throw 'Set KEYSTORE_PASS_FILE when using a custom KEYSTORE_PATH.'
-}
-
-$out = 'out/Perch-3.9.3.apk'
+# Builds Perch 3.6 (Ambient Home top dashboard filling the notch/overscan band + richer pastel sky + status scrim) into seamless-work/out/Perch-3.6.apk.
+# Signing keystore + password file are referenced in place from ../companion (never copied or printed).
+$b='../companion/tools/android-16'
+$j='C:/Program Files/Java/jdk-25.0.5.1/bin'
+$a='../companion/tools/android-9/android.jar'
+$ks='../companion/release.p12'
+$passfile='../companion/local.pass'
+$out='out/Perch-3.9.4.apk'
 New-Item -ItemType Directory -Force out | Out-Null
-if (Test-Path build) { Remove-Item -Recurse -Force build }
-New-Item -Type Directory -Force build/classes, build/dex | Out-Null
-
-$srcs = @(
-  'Main.java', 'Rules.java', 'GlHost.java', 'FlyGlOverlay.java', 'LockScreenActivity.java',
-  'NotifyListener.java', 'PerchA11y.java', 'PeekHandsView.java',
-  'render-3d/PerchGlShaders.java', 'render-3d/PerchGlRig.java', 'render-3d/PerchGlScene.java'
+if(Test-Path build){Remove-Item -Recurse -Force build}
+New-Item -Type Directory -Force build/classes,build/dex | Out-Null
+function Invoke-Native([string]$Exe,[string[]]$Arguments){
+ $old=$ErrorActionPreference
+ $ErrorActionPreference='Continue'
+ $lines=@(& $Exe @Arguments 2>&1 | ForEach-Object { "$_" })
+ $code=$LASTEXITCODE
+ $ErrorActionPreference=$old
+ if($code -ne 0){$lines | ForEach-Object { [Console]::Error.WriteLine($_) }; throw "$Exe failed (exit $code)"}
+ return $lines
+}
+$srcs=@(
+ 'Main.java',
+ 'Rules.java',
+ 'GlHost.java',
+ 'FlyGlOverlay.java',
+ 'LockScreenActivity.java',
+ 'NotifyListener.java',
+ 'PerchA11y.java',
+ 'PeekHandsView.java',
+ 'render-3d/PerchGlShaders.java',
+ 'render-3d/PerchGlRig.java',
+ 'render-3d/PerchGlScene.java'
 )
-& $javac --release 8 -Xlint:-options -encoding UTF-8 -classpath $a -d build/classes @srcs
-& $jar cf build/classes.jar -C build/classes .
-& $javaE -cp "$b\lib\d8.jar" com.android.tools.r8.D8 --min-api 28 --lib $a --output build/dex build/classes.jar
-& "$b\aapt.exe" package -f -M AndroidManifest.xml -I $a -S res -A assets -F build/raw.apk build/dex
-& "$b\zipalign.exe" -f 4 build/raw.apk build/aligned.apk
-& $javaE -jar "$b\lib\apksigner.jar" sign --ks $ks --ks-pass $passArg --out $out build/aligned.apk
-& $javaE -jar "$b\lib\apksigner.jar" verify --verbose $out
-Write-Output "BUILT $out ($((Get-Item $out).Length) bytes)"
+$javacArgs=@('--release','8','-Xlint:-options','-encoding','UTF-8','-classpath',$a,'-d','build/classes')+$srcs
+$null=Invoke-Native "$j/javac.exe" $javacArgs
+$null=Invoke-Native "$j/jar.exe" @('cf','build/classes.jar','-C','build/classes','.')
+$null=Invoke-Native "$j/java.exe" @('-cp',"$b/lib/d8.jar",'com.android.tools.r8.D8','--min-api','28','--lib',$a,'--output','build/dex','build/classes.jar')
+$null=Invoke-Native "$b/aapt.exe" @('package','-f','-M','AndroidManifest.xml','-I',$a,'-S','res','-A','assets','-F','build/raw.apk','build/dex')
+$null=Invoke-Native "$b/zipalign.exe" @('-f','4','build/raw.apk','build/aligned.apk')
+$null=Invoke-Native "$j/java.exe" @('-jar',"$b/lib/apksigner.jar",'sign','--ks',$ks,'--ks-pass',"file:$passfile",'--out',$out,'build/aligned.apk')
+$null=Invoke-Native "$j/java.exe" @('-jar',"$b/lib/apksigner.jar",'verify','--verbose',$out)
+$certs=Invoke-Native "$j/keytool.exe" @('-printcert','-jarfile',$out)
+$line=($certs | Select-String -Pattern 'SHA256:' | Select-Object -First 1).ToString()
+$after=$line.Substring($line.IndexOf('SHA256:')+7)
+$sha=($after -replace '[^0-9a-fA-F]','').ToLower()
+$want='36c944c0f301592050915a69245446783700e8a666d21b07c6379de28a8ab7e1'
+if($sha -ne $want){throw "Signing certificate SHA-256 mismatch: $sha"}
+$hash=(Get-FileHash $out -Algorithm SHA256).Hash.ToLower()
+$size=(Get-Item $out).Length
+Write-Output "BUILT $out ($size bytes) sha256=$hash"
+Write-Output "CERT SHA-256 matches release certificate: $sha"

@@ -225,12 +225,10 @@ final class PerchGlShaders {
         "    vec3 cloudCol = mix(mix(cloudSh, vec3(1.0, 0.99, 0.975), smoothstep(0.12, 0.04, y)), vec3(0.86, 0.80, 0.95), uNight * 0.65);\n" +
         "    col = mix(col, cloudCol, cl * (0.72 - 0.24 * uNight));\n" +
         "  }\n" +
-        "  // Clean editorial status-bar veil (y=0.128..0.165) + razor hairline so white icons stay crisp\n" +
-        "  if (uTopScrim > 0.01 && y > 0.126 && y < 0.168) {\n" +
-        "    float band = smoothstep(0.126, 0.129, y) * (1.0 - smoothstep(0.162, 0.168, y));\n" +
-        "    col = mix(col, mix(vec3(0.32, 0.25, 0.40), vec3(0.16, 0.13, 0.26), uNight), band * uTopScrim * 1.18);\n" +
-        "    float rule = exp(-pow((y - 0.1275) * 900.0, 2.0)) * 0.16;\n" +
-        "    col = mix(col, vec3(0.45, 0.36, 0.54), rule);\n" +
+        "  // Feather-soft status-bar veil (no sharp strip or hairline rule)\n" +
+        "  if (uTopScrim > 0.01 && y > 0.112 && y < 0.205) {\n" +
+        "    float band = smoothstep(0.112, 0.135, y) * (1.0 - smoothstep(0.155, 0.205, y));\n" +
+        "    col = mix(col, mix(vec3(0.64, 0.58, 0.76), vec3(0.22, 0.18, 0.34), uNight), band * uTopScrim * 0.68);\n" +
         "  }\n" +
         "  // Rolling dreamy lavender bokeh hills at bottom (Y-band culled!)\n" +
         "  if (y > 0.81) {\n" +

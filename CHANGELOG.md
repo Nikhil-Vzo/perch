@@ -1,5 +1,9 @@
 # Changelog
 
+## v3.9.4 (2026-12-25) — Feather-Soft Home Status Veil & Seamless AI Bar
+- **Removed harsh Home status-bar contrast strip (`PerchGlShaders.java`):** Replaced the dark rose-mauve band (`y = 0.126..0.168`) and hairline rule with a feathered pastel lavender veil (`y = 0.112..0.205`, smooth fade-in/out) so the top notch area blends seamlessly into the Home sky.
+- **Softened AI Bar (`PerchStrip`) bottom edge (`Main.java`):** Replaced the solid `3 px` purple rail and `8 px` dark drop shadow with a subtle `1.5 px` translucent tint (`0x55bca5de` day / `0x668c72b5` dark) and whisper-soft `6 px` shadow so the top bar melts into light and dark app headers without a hard border.
+
 ## v3.9.3 (2026-12-25) — Balanced Auto-Gesture Pacing
 - Tuned top-bar 3D auto-gestures (`wave`, `peace`, `think`, `wink`, `doublepeace`) right to the sweet spot: **~1 in 2 new captions (`9.5 s` cooldown) or every `12–16 s` of active idle** (`4.5 s` initial delay, `2.7 s` hold).
 
