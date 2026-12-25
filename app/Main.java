@@ -1090,7 +1090,7 @@ public class Main extends Activity {
    if (shouldHide != panelHiddenForHome) {
     panelHiddenForHome = shouldHide;
     stripRoot.setVisibility(shouldHide ? View.INVISIBLE : View.VISIBLE);
-    if (stripGl != null) stripGl.setActive(!shouldHide && !lounging && !keyboard && !kbdFlyDown && !kbdFlyUp);
+    if (stripGl != null) stripGl.setActive(!shouldHide && !keyboard && !kbdFlyDown && !kbdFlyUp);
     if (!shouldHide) {
      if (stripBg != null) stripBg.invalidate();
      if (panel != null) panel.invalidate();
@@ -1574,7 +1574,7 @@ public class Main extends Activity {
 
   void updateWinLayout() {
    if (!visible || stripRoot == null) return;
-   int wantH = (lounging && p.getBoolean("lounge", true)) ? 268 : 256;
+   int wantH = (lounging && p.getBoolean("lounge", true)) ? 312 : 256;
    if (wantH == lastWinH) return;
    WindowManager.LayoutParams l = new WindowManager.LayoutParams(-1, wantH, 2038,
     8 | 16 | 256 | 512 | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED, PixelFormat.TRANSLUCENT);
@@ -1682,7 +1682,7 @@ public class Main extends Activity {
     kbdFlyDown = false;
     kbdFlyUp = false;
     if (goingDown && peekHands != null) peekHands.setVisibility(View.VISIBLE);
-    if (!goingDown && stripGl != null) stripGl.setActive(!panelHiddenForHome && !lounging && !keyboard);
+    if (!goingDown && stripGl != null) stripGl.setActive(!panelHiddenForHome && !keyboard);
    }
   }
 
@@ -1703,7 +1703,7 @@ public class Main extends Activity {
    stopFly();
    liveFlyStripAlpha = 1f;
    if (stripRoot != null) stripRoot.setAlpha(1f);
-   if (stripGl != null) stripGl.setActive(!panelHiddenForHome && !lounging && !keyboard);
+   if (stripGl != null) stripGl.setActive(!panelHiddenForHome && !keyboard);
    if (stripBg != null && !panelHiddenForHome) stripBg.invalidate();
    if (panel != null && !panelHiddenForHome) panel.invalidate();
   }
@@ -1835,6 +1835,17 @@ public class Main extends Activity {
     if (stripRoot != null) stripRoot.setVisibility(View.VISIBLE);
     if (stripGl != null) stripGl.setActive(true);
     startFlyToTop();
+    wake();
+    return START_STICKY;
+   }
+   if ("loungePreview".equals(cmd)) {
+    lastActiveAt = now() - 30000L;
+    until = 0L; priorityUntil = 0L; alarmUntil = 0L;
+    text = ""; pose = "idle"; lounging = true;
+    updateWinLayout();
+    if (stripRoot != null) stripRoot.setVisibility(View.VISIBLE);
+    if (stripGl != null) { stripGl.setLoungeMode(true); stripGl.setActive(true); }
+    if (panel != null) panel.invalidate();
     wake();
     return START_STICKY;
    }
@@ -2101,7 +2112,7 @@ public class Main extends Activity {
     l.y = -200; l.gravity = Gravity.TOP | Gravity.LEFT; l.layoutInDisplayCutoutMode = 1; l.setTitle("PerchStrip");
     try {
      wm.addView(stripRoot, l); visible = true; lastWinH = wantH; failures = 0; serviceState = "Running";
-     if (stripGl != null) stripGl.setActive(!panelHiddenForHome && !lounging && !keyboard && !kbdFlyDown && !kbdFlyUp);
+     if (stripGl != null) stripGl.setActive(!panelHiddenForHome && !keyboard && !kbdFlyDown && !kbdFlyUp);
     }
     catch (RuntimeException ex) {
      android.util.Log.w("Perch", "Window attach failed", ex);
@@ -2166,7 +2177,10 @@ public class Main extends Activity {
    if (canLounge != lounging) {
     lounging = canLounge;
     updateWinLayout();
-    if (stripGl != null) stripGl.setActive(!panelHiddenForHome && !lounging && !keyboard && !kbdFlyDown && !kbdFlyUp);
+    if (stripGl != null) {
+     stripGl.setLoungeMode(lounging);
+     stripGl.setActive(!panelHiddenForHome && !keyboard && !kbdFlyDown && !kbdFlyUp);
+    }
     if (!panelHiddenForHome) panel.invalidate();
    }
    if (until <= t) {
@@ -2288,26 +2302,21 @@ public class Main extends Activity {
     if (stripAlpha <= 0.005f) return;
 
     if (lounging && p.getBoolean("lounge", true) && text.isEmpty()) {
-     int idx = (int) ((nowMs / 195L) % 6L);
-     int[] seq = { 1, 2, 3, 2, 4, 2 };
-     Bitmap lb = pic("ledge" + seq[idx]);
-     if (lb != null) {
-      if (p.getBoolean("cornerClock", true)) {
-       ink.setTypeface(Typeface.DEFAULT_BOLD); ink.setTextAlign(Paint.Align.RIGHT);
-       ink.setTextSize(17); ink.setColor(textClock);
-       c.drawText(Rules.clock(ms), w - 18, 28, ink);
-      }
-      ink.setColor(dark ? 0x44000000 : 0x1e3e2d52);
-      c.drawOval(16, 184, w - 16, 204, ink);
-      float bob = (float) Math.sin(nowMs / 420.0) * 3.5f;
-      int topY = (int) (winH - 224 + bob); if (topY < 8) topY = 8;
-      dest.set(-8, topY, w + 8, Math.min(winH, topY + 248));
-      ink.setColor(0xffffffff);
-      c.drawBitmap(lb, null, dest, ink);
-      postInvalidateDelayed(195);
-      return;
+     if (p.getBoolean("cornerClock", true)) {
+      ink.setTypeface(Typeface.DEFAULT_BOLD); ink.setTextAlign(Paint.Align.RIGHT);
+      ink.setTextSize(17); ink.setColor(textClock);
+      c.drawText(Rules.clock(ms), w - 18, 28, ink);
      }
+     ink.setColor(dark ? 0x26000000 : 0x143e2d52);
+     c.drawOval(46, 184, w - 46, 198, ink);
+     if (stripGl != null) {
+      stripGl.setLoungeMode(true);
+      stripGl.syncState(activeCharacterId(Stage.this), "lounge", "", false, false, false, false);
+      stripGl.setActive(!panelHiddenForHome && !keyboard && !kbdFlyDown && !kbdFlyUp);
+     }
+     return;
     }
+    if (stripGl != null) stripGl.setLoungeMode(false);
 
     slot.compute(w, h, p.getInt("size", 98), p.getInt("x", 4), p.getInt("y", 100));
     boolean onLeft = slot.cx <= w * 0.5f;
@@ -2332,7 +2341,7 @@ public class Main extends Activity {
     if (poseChanged) { stripLastPose = pose; stripBounceAt = upMs; }
     if (stripGl != null) {
      stripGl.syncState(activeCharacterId(Stage.this), pose, curText, !onLeft, p.getBoolean("lipSync", true), textChanged, poseChanged);
-     stripGl.setActive(!panelHiddenForHome && !lounging && !keyboard && !kbdFlyDown && !kbdFlyUp);
+     stripGl.setActive(!panelHiddenForHome && !keyboard && !kbdFlyDown && !kbdFlyUp);
     }
 
     // Expressive vector anime emotion doodle beside her live 3D head (hidden while she's on the keyboard)
@@ -2629,6 +2638,21 @@ public class Main extends Activity {
     gl.setMinFrameIntervalNs(31_000_000L);
    }
 
+   private boolean lastLoungeMode = false;
+   void setLoungeMode(boolean on) {
+    if (on == lastLoungeMode) return;
+    lastLoungeMode = on;
+    scene.setStripLoungeMode(on);
+    FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) getLayoutParams();
+    if (lp != null) {
+     lp.width = on ? ViewGroup.LayoutParams.MATCH_PARENT : 380;
+     lp.height = on ? ViewGroup.LayoutParams.MATCH_PARENT : 198;
+     boolean onLeft = panel == null || panel.stripLastOnLeft;
+     lp.gravity = Gravity.TOP | (on ? Gravity.CENTER_HORIZONTAL : (onLeft ? Gravity.LEFT : Gravity.RIGHT));
+     setLayoutParams(lp);
+    }
+   }
+
    void syncState(String charId, String rawPose, String msg, boolean mirrorX, boolean lipSyncOn,
                   boolean textChanged, boolean poseChanged) {
     long nowUp = SystemClock.uptimeMillis();
@@ -2687,6 +2711,7 @@ public class Main extends Activity {
     if (r.equals("think") || r.equals("confused") || r.equals("squint") || r.equals("point")
       || r.equals("sideeye") || r.equals("lookleft") || r.equals("lookdown") || r.equals("peek")) return r;
     if (r.equals("nap") || r.equals("doze") || r.equals("yawn")) return "nap";
+    if (r.equals("lounge") || r.startsWith("ledge")) return "lounge";
     if (r.equals("angry") || r.equals("pout") || r.equals("wink") || r.equals("wow") || r.equals("surprised")
       || r.equals("letdown") || r.equals("shy") || r.equals("blush") || r.equals("smug")) return r;
     return "idle";

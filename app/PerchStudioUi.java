@@ -1139,7 +1139,7 @@ final class PerchStudioUi {
 
         LinearLayout ab = darkCard();
         ab.addView(txt("ABOUT PERCH", 11f, C_MUTED_LIGHT, true));
-        ab.addView(txt("Perch v3.12.1  ·  3D Companion Studio", 13.5f, C_INK_LIGHT, true));
+        ab.addView(txt("Perch v3.12.2  ·  3D Companion Studio", 13.5f, C_INK_LIGHT, true));
         ab.addView(txt("100% offline · Zero INTERNET permission · MIT License", 11.2f, C_MUTED_LIGHT, false));
         col.addView(ab, topGap(12));
 

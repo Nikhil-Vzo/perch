@@ -858,7 +858,7 @@ final class PerchGlRig {
             setMorphTarget(M_RELAXED, 0.15f);
             for (int i = 0; i < tgtRot.length; i++) tgtRot[i] = 0f;
             setHandFlat(true); setHandFlat(false);
-        } else if (p.equals("wave") || p.equals("wave2") || p.equals("peek") || p.equals("strip") || p.startsWith("ledge")) {
+        } else if (p.equals("wave") || p.equals("wave2") || p.equals("peek") || p.equals("strip")) {
             setMorphTarget(M_HAPPY, 0.95f);
             setB(B_SPINE, 0f, -0.04f, -0.025f);
             setB(B_CHEST, -0.02f, -0.03f, 0.025f);
@@ -870,6 +870,39 @@ final class PerchGlRig {
             setHandOpen(true);
             setB(B_R_UPPER_ARM, 0.05f, -0.06f, 1.18f);
             setB(B_R_LOWER_ARM, -0.22f, -0.10f, -0.04f);
+            setHandNaturalRelaxed(false);
+        } else if (p.equals("lounge") || p.startsWith("ledge")) {
+            // Live 3D lying along the top border (PerchGlScene rolls +89 deg Z: +Y=left head, -Y=right feet, +X=up, -X=down off ledge!)
+            // FK-verified on both perch.p3d & avatar_a.p3d for 720x312 strip (border at y=200px, dangle zone y=200..312px!)
+            useQuatBodyPose = true;
+            setMorphTarget(M_HAPPY, 0.24f);
+            setMorphTarget(M_RELAXED, 0.22f);
+            targetHipsTy = 0f;
+            setBQ(B_HIPS, 0.00000f, 0.00000f, 0.00000f, 1.00000f);
+            setBQ(B_SPINE, 0.00120f, 0.02997f, 0.04800f, 0.99840f);
+            setBQ(B_CHEST, -0.01796f, 0.04093f, 0.06200f, 0.99708f);
+            setBQ(B_UPPER_CHEST, -0.01918f, 0.02078f, 0.05200f, 0.99825f);
+            setBQ(B_NECK, -0.01997f, 0.00100f, 0.06800f, 0.99749f);
+            setBQ(B_HEAD, -0.03906f, 0.01316f, 0.09800f, 0.99433f);
+            // Left arm (+X = upper side): lowered & bent gracefully resting on her waist/stomach
+            setBQ(B_L_SHOULDER, 0.00000f, 0.00000f, -0.03000f, 0.99955f);
+            setBQ(B_L_UPPER_ARM, 0.19418f, -0.23803f, -0.51580f, 0.79974f);
+            setBQ(B_L_LOWER_ARM, 0.02505f, -0.50059f, -0.04325f, 0.86424f);
+            setBQ(B_L_HAND, -0.00040f, -0.01999f, 0.01999f, 0.99960f);
+            // Right arm (-X = lower ledge side): hanging relaxed straight DOWN over the border edge!
+            setBQ(B_R_SHOULDER, 0.00000f, 0.00000f, 0.03000f, 0.99955f);
+            setBQ(B_R_UPPER_ARM, -0.08000f, 0.28000f, 0.04000f, 0.95582f);
+            setBQ(B_R_LOWER_ARM, -0.04000f, 0.14000f, 0.02000f, 0.98914f);
+            setBQ(B_R_HAND, 0.00000f, 0.04000f, 0.04000f, 0.99840f);
+            // Left leg (+X = upper leg): propped up in a relaxed triangle arch, foot resting DOWN on the border!
+            setBQ(B_L_UPPER_LEG, -0.10000f, 0.02500f, 0.34000f, 0.93475f);
+            setBQ(B_L_LOWER_LEG, 0.11000f, 0.03500f, -0.66000f, 0.74233f);
+            setBQ(B_L_FOOT, 0.00000f, 0.00000f, 0.28000f, 0.95999f);
+            // Right leg (-X = lower leg): resting straight out along the border!
+            setBQ(B_R_UPPER_LEG, -0.01000f, -0.00005f, -0.00500f, 0.99994f);
+            setBQ(B_R_LOWER_LEG, 0.03000f, 0.00000f, 0.00000f, 0.99955f);
+            setBQ(B_R_FOOT, 0.03999f, 0.00000f, 0.00000f, 0.99920f);
+            setHandNaturalRelaxed(true);
             setHandNaturalRelaxed(false);
         } else if (p.equals("happy") || p.equals("cheer") || p.equals("excited") || p.equals("laugh") || p.equals("proud")) {
             setMorphTarget(M_HAPPY, 1f);
@@ -1208,7 +1241,8 @@ final class PerchGlRig {
         float tapJump = (float) Math.sin(tapBounce * 3.14159265f) * 0.035f;
 
         boolean isKbdPeek = curPose.equals("kbd_peek");
-        float mocapSwayScale = (usingClip || sleepy) ? 0.0f : 1.0f;
+        boolean loungingPose = curPose.equals("lounge") || curPose.startsWith("ledge");
+        float mocapSwayScale = (usingClip || sleepy || loungingPose) ? 0.0f : 1.0f;
         float hTx = hipsTx + sway * (isKbdPeek ? 0.0028f : 0.011f) * energy * mocapSwayScale;
         float hTy = hipsTy + breath * (isKbdPeek ? 0.0018f : 0.0042f) * energy * mocapSwayScale + tapJump - landDip * (isKbdPeek ? 0.022f : 0.045f);
         float hTz = hipsTz + breathSlow * (isKbdPeek ? 0.0015f : 0.003f) * energy * mocapSwayScale;
@@ -1251,6 +1285,23 @@ final class PerchGlRig {
             setMorphTarget(M_RELAXED, 0.28f + sb * 0.08f);
             setMorphTarget(M_HAPPY, 0.14f);
             setMorphTarget(M_OH, Math.max(0f, (sb - 0.48f) * 0.20f));
+        } else if (loungingPose) {
+            // Lazy 3D ledge idle: slow breath + pendulum swinging dangling arm/hand + playful arched foot swing!
+            float br = (float) Math.sin(time * 1.45f);
+            float handSw = (float) Math.sin(time * 1.85f) * 0.16f;
+            float handLag = (float) Math.sin(time * 1.85f - 0.65f) * 0.24f;
+            float archSw = (float) Math.sin(time * 1.55f + 0.4f) * 0.20f;
+            float straightSw = (float) Math.sin(time * 1.15f + 1.8f) * 0.10f;
+            addRot(B_SPINE, -br * 0.018f, 0f, 0f);
+            addRot(B_CHEST, -br * 0.025f, 0f, 0f);
+            addRot(B_HEAD, br * 0.014f, (float) Math.sin(time * 0.72f) * 0.08f, (float) Math.sin(time * 0.55f) * 0.05f);
+            // Pendulum swing in parent space (rz sweeps hanging arm cleanly left<->right across the border!)
+            addPreRot(B_R_UPPER_ARM, 0f, handSw * 0.35f, handSw);
+            addPreRot(B_R_LOWER_ARM, 0f, handLag * 0.35f, handLag * 0.9f);
+            addPreRot(B_R_HAND, 0f, 0f, handLag * 1.15f);
+            addPreRot(B_L_LOWER_LEG, 0f, 0f, archSw);
+            addPreRot(B_L_FOOT, 0f, 0f, -archSw * 0.7f);
+            addPreRot(B_R_FOOT, straightSw, 0f, 0f);
         } else {
         addRot(B_HIPS, breathSlow * 0.012f * energy + landDip * 0.05f, sway2 * 0.045f * energy, sway * 0.022f * energy);
         addRot(B_SPINE, breath * 0.018f * energy - tapBounce * 0.06f + landDip * 0.07f, -sway2 * 0.025f * energy, -sway * 0.018f * energy);

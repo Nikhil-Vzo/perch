@@ -61,6 +61,7 @@ public final class PerchGlScene {
     private volatile int pendingSpeakSeed = 0;
     private volatile boolean drawBackdrop = true;
     private volatile boolean stripBustMode = false;
+    private volatile boolean stripLoungeMode = false;
     private volatile boolean stripMirrorX = false;
     private volatile boolean kbdPeekMode = false;
     private volatile int kbdLipOverlapPx = 26;
@@ -251,6 +252,10 @@ public final class PerchGlScene {
     public void setStripBustMode(boolean on) {
         stripBustMode = on;
         if (on) drawBackdrop = false;
+    }
+
+    public void setStripLoungeMode(boolean on) {
+        stripLoungeMode = on;
     }
 
     public void setStripMirrorX(boolean mirror) {
@@ -628,6 +633,24 @@ public final class PerchGlScene {
             kbdHandRx = projectNormX(rig.getRightHandWorldX(), rig.getRightHandWorldY(), rig.getRightHandWorldZ(), 0.76f);
             kbdPressL = rig.getKbdPressL();
             kbdPressR = rig.getKbdPressR();
+        } else if (stripBustMode && stripLoungeMode) {
+            // Full-width horizontal lying 3D camera across the 720x312 top border!
+            // +89 deg Z roll maps +Y (head) LEFT, -Y (feet) RIGHT, +X (arched leg) UP, -X (dangling hand) DOWN off ledge!
+            boolean isA = CHAR_AVATAR_A.equals(activeCharacter);
+            float midY = (rig.minY + rig.maxY) * 0.50f;
+            float camZ = isA ? 1.98f : 2.04f;
+            float lookY = midY + 0.085f;
+            Matrix.setLookAtM(viewMat, 0, 0f, lookY, camZ, 0f, lookY, 0f, 0f, 1f, 0f);
+            float bobY = (float) Math.sin(timeSec * 1.15f) * 0.006f;
+            Matrix.setIdentityM(modelMat, 0);
+            Matrix.translateM(modelMat, 0, 0f, midY + 0.088f + bobY, 0f);
+            Matrix.rotateM(modelMat, 0, 89f, 0f, 0f, 1f);
+            Matrix.translateM(modelMat, 0, 0f, -midY, 0f);
+            modelRot3[0] = modelMat[0]; modelRot3[1] = modelMat[1]; modelRot3[2] = modelMat[2];
+            modelRot3[3] = modelMat[4]; modelRot3[4] = modelMat[5]; modelRot3[5] = modelMat[6];
+            modelRot3[6] = modelMat[8]; modelRot3[7] = modelMat[9]; modelRot3[8] = modelMat[10];
+            Matrix.multiplyMM(tmpMat, 0, viewMat, 0, modelMat, 0);
+            Matrix.multiplyMM(mvpMat, 0, projMat, 0, tmpMat, 0);
         } else if (stripBustMode) {
             // Real 3D peeking bust camera:
             //   - Per-character scale so AvatarSample A matches Default's crown height & shoulder richness!
