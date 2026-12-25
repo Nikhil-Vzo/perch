@@ -7,7 +7,7 @@ $j='C:/Program Files/Java/jdk-25.0.5.1/bin'
 $a='../companion/tools/android-9/android.jar'
 $ks='../companion/release.p12'
 $passfile='../companion/local.pass'
-$out='out/Perch-3.12.2.apk'
+$out='out/Perch-3.13.0.apk'
 New-Item -ItemType Directory -Force out | Out-Null
 if(Test-Path build){Remove-Item -Recurse -Force build}
 New-Item -Type Directory -Force build/gen,build/classes,build/dex | Out-Null

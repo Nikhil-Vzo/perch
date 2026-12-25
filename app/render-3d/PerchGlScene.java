@@ -738,19 +738,8 @@ public final class PerchGlScene {
             drawCharGroup(0, rig.bodyMesh, rig.bodyBonesBuf, texAtlas);
             drawCharGroup(1, rig.faceMesh, rig.faceBonesBuf, texAtlas);
             drawCharGroup(2, rig.hairMesh, rig.hairBonesBuf, texHair);
-            // Draw hands with backface culling on in kbdPeekMode so hollow wrist interior never renders black!
-            if (scissorWall) {
-                GLES20.glDisable(GLES20.GL_SCISSOR_TEST);
-                GLES20.glEnable(GLES20.GL_CULL_FACE);
-                GLES20.glCullFace(GLES20.GL_BACK);
-            }
-            drawCharGroup(3, rig.lHandMesh, rig.lHandBonesBuf, texAtlas);
-            drawCharGroup(4, rig.rHandMesh, rig.rHandBonesBuf, texAtlas);
-            if (scissorWall) {
-                GLES20.glDisable(GLES20.GL_CULL_FACE);
-            }
 
-            // Inverted-hull outline pass with depthMask(false) + polygonOffset so dark outline NEVER z-fights black onto hands!
+            // Body & face inverted-hull outlines BEFORE optional hands-on-top depth clear so outlines NEVER paint over hands!
             GLES20.glUseProgram(progOutline);
             GLES20.glUniformMatrix4fv(oMvp, 1, false, mvpMat, 0);
             GLES20.glUniform3f(oColor, 0.337f, 0.231f, 0.322f); // #563B52 warm plum
@@ -764,25 +753,60 @@ public final class PerchGlScene {
             GLES20.glEnable(GLES20.GL_POLYGON_OFFSET_FILL);
             GLES20.glPolygonOffset(2.0f, 2.0f);
 
-            if (scissorWall) {
-                GLES20.glEnable(GLES20.GL_SCISSOR_TEST);
-                GLES20.glScissor(0, kbdLipOverlapPx, viewW, Math.max(1, viewH - kbdLipOverlapPx));
-            }
             boolean liteMode = stripBustMode || kbdPeekMode;
             drawOutlineGroup(0, rig.bodyMesh, rig.bodyBonesBuf, liteMode ? 0.0018f : 0.0022f);
             drawOutlineGroup(1, rig.faceMesh, rig.faceBonesBuf, liteMode ? 0.0013f : 0.0017f);
-            // Keep scissor ON for hand outlines in kbdPeekMode so open wrist-cuff backfaces NEVER show dark!
-            if (!kbdPeekMode) {
-                drawOutlineGroup(3, rig.lHandMesh, rig.lHandBonesBuf, liteMode ? 0.0011f : 0.0014f);
-                drawOutlineGroup(4, rig.rHandMesh, rig.rHandBonesBuf, liteMode ? 0.0011f : 0.0014f);
-            }
+            GLES20.glDisable(GLES20.GL_POLYGON_OFFSET_FILL);
+            GLES20.glDepthMask(true);
+            GLES20.glCullFace(GLES20.GL_BACK);
             if (scissorWall) {
                 GLES20.glDisable(GLES20.GL_SCISSOR_TEST);
             }
 
-            GLES20.glDisable(GLES20.GL_POLYGON_OFFSET_FILL);
-            GLES20.glDepthMask(true);
+            // Highest Z-index hands: clear depth before drawing hands whenever facing forward (or in strip/lounge/keyboard mode)
+            // so hands/fingers ALWAYS render crisply in front of shirt, waist, belly, face & hair without clipping!
+            float absYaw = Math.abs(yaw % 6.2831853f);
+            if (absYaw > 3.1415927f) absYaw = 6.2831853f - absYaw;
+            boolean handsOnTop = stripBustMode || kbdPeekMode || absYaw < 0.95f;
+            if (handsOnTop) {
+                GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT);
+            }
+
+            // Solid shaded hands pass with backface culling ON in ALL modes so hollow wrist cuffs never show dark!
+            GLES20.glUseProgram(progChar);
+            GLES20.glUniformMatrix4fv(cMvp, 1, false, mvpMat, 0);
+            GLES20.glUniformMatrix3fv(cModelRot, 1, false, modelRot3, 0);
+            GLES20.glUniform1f(cAlpha, kbdPeekMode ? 1.0f : alpha);
+            GLES20.glUniform1f(cNight, nightMix);
+            GLES20.glUniform3f(cLight, lightDir[0], lightDir[1], lightDir[2]);
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+            GLES20.glUniform1i(cTex, 0);
+            GLES20.glEnable(GLES20.GL_CULL_FACE);
             GLES20.glCullFace(GLES20.GL_BACK);
+            drawCharGroup(3, rig.lHandMesh, rig.lHandBonesBuf, texAtlas);
+            drawCharGroup(4, rig.rHandMesh, rig.rHandBonesBuf, texAtlas);
+            GLES20.glDisable(GLES20.GL_CULL_FACE);
+
+            // Hand outlines ONLY when depth buffer wasn't cleared (otherwise the open wrist cuff outline paints a dark patch over the forearm!).
+            if (!kbdPeekMode && !handsOnTop) {
+                GLES20.glUseProgram(progOutline);
+                GLES20.glUniformMatrix4fv(oMvp, 1, false, mvpMat, 0);
+                GLES20.glUniform3f(oColor, 0.337f, 0.231f, 0.322f);
+                GLES20.glUniform1f(oAlpha, alpha * 0.92f);
+                GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+                GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texAtlas);
+                GLES20.glUniform1i(oTex, 0);
+                GLES20.glEnable(GLES20.GL_CULL_FACE);
+                GLES20.glCullFace(GLES20.GL_FRONT);
+                GLES20.glDepthMask(false);
+                GLES20.glEnable(GLES20.GL_POLYGON_OFFSET_FILL);
+                GLES20.glPolygonOffset(2.0f, 2.0f);
+                drawOutlineGroup(3, rig.lHandMesh, rig.lHandBonesBuf, liteMode ? 0.0011f : 0.0014f);
+                drawOutlineGroup(4, rig.rHandMesh, rig.rHandBonesBuf, liteMode ? 0.0011f : 0.0014f);
+                GLES20.glDisable(GLES20.GL_POLYGON_OFFSET_FILL);
+                GLES20.glDepthMask(true);
+                GLES20.glCullFace(GLES20.GL_BACK);
+            }
             GLES20.glDisable(GLES20.GL_CULL_FACE);
         }
 

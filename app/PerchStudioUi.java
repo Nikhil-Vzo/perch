@@ -11,12 +11,18 @@ import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RadialGradient;
+import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.graphics.SurfaceTexture;
 import android.os.Process;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.text.TextUtils;
 import android.util.TypedValue;
@@ -142,6 +148,24 @@ final class PerchStudioUi {
     private Button applyPoseBtn;
     private int greetIdx = 0;
 
+    // Instant T-Shape Spin Fly-In + Pink Japanese Sakura Wind Vortex state!
+    private SakuraVortexView sakuraBack, sakuraFront;
+    private boolean entranceArmed = true;
+    private boolean entranceRunning = false;
+    private long entranceStartMs = 0L;
+    private boolean entranceSwitchedPose = false;
+    private final float[] sakTheta = new float[40];
+    private final float[] sakRad   = new float[40];
+    private final float[] sakYOff  = new float[40];
+    private final float[] sakSize  = new float[40];
+    private final float[] sakSpd   = new float[40];
+    private final float[] sakSpin  = new float[40];
+    private final int[]   sakColor = new int[40];
+    private final boolean[] sakIsBlossom = new boolean[40];
+    private static final int[] SAKURA_PAL = { 0xFFFFF0F6, 0xFFFFD4E6, 0xFFFFB5D3, 0xFFFF96C0, 0xFFF7BCE0 };
+    private static final long ENTRANCE_FLIGHT_MS = 1280L;
+    private static final long ENTRANCE_TOTAL_MS  = 2150L;
+
     private static final class TileRef {
         final String label;
         final LinearLayout box;
@@ -230,7 +254,12 @@ final class PerchStudioUi {
         if (bgHomeBmp != null) globalBgView.setImageBitmap(bgHomeBmp);
         root.addView(globalBgView, new FrameLayout.LayoutParams(-1, -1));
 
-        // Shared persistent live 3D TextureView stage (Home & Studio!)
+        // Shared persistent live 3D TextureView stage (Home & Studio!) with 3D-layered Sakura wind vortex!
+        initSakuraPetals();
+        sakuraBack = new SakuraVortexView(act, false);
+        sakuraBack.setVisibility(View.GONE);
+        root.addView(sakuraBack, new FrameLayout.LayoutParams(-1, -1));
+
         initSharedGlStage();
         root.addView(glSlot, new FrameLayout.LayoutParams(-1, dp(360)));
 
@@ -246,11 +275,22 @@ final class PerchStudioUi {
         bLp.bottomMargin = navH;
         root.addView(bodyLayer, bLp);
 
+        // Foreground sakura petals & wind ribbons swirl across her body (100% touch-transparent!)
+        sakuraFront = new SakuraVortexView(act, true);
+        sakuraFront.setVisibility(View.GONE);
+        root.addView(sakuraFront, new FrameLayout.LayoutParams(-1, -1));
+
         // Glossy floating bottom navigation bar
         root.addView(buildBottomNav(navH), new FrameLayout.LayoutParams(-1, navH, Gravity.BOTTOM));
 
         switchTab(TAB_HOME);
-        root.post(() -> positionGlSlotForTab(curTab));
+        root.post(() -> {
+            positionGlSlotForTab(curTab);
+            if (entranceArmed && curTab == TAB_HOME) {
+                entranceArmed = false;
+                startHeroEntrance();
+            }
+        });
         refresh();
         return root;
     }
@@ -1139,7 +1179,7 @@ final class PerchStudioUi {
 
         LinearLayout ab = darkCard();
         ab.addView(txt("ABOUT PERCH", 11f, C_MUTED_LIGHT, true));
-        ab.addView(txt("Perch v3.12.2  ·  3D Companion Studio", 13.5f, C_INK_LIGHT, true));
+        ab.addView(txt("Perch v3.13.0  ·  3D Companion Studio", 13.5f, C_INK_LIGHT, true));
         ab.addView(txt("100% offline · Zero INTERNET permission · MIT License", 11.2f, C_MUTED_LIGHT, false));
         col.addView(ab, topGap(12));
 
@@ -1251,6 +1291,7 @@ final class PerchStudioUi {
     }
 
     void switchTab(int tab) {
+        if (tab != TAB_HOME) stopHeroEntrance();
         curTab = tab;
         for (int i = 0; i < 4; i++) {
             screens[i].setVisibility(i == tab ? View.VISIBLE : View.GONE);
@@ -1449,12 +1490,245 @@ final class PerchStudioUi {
 
     void updateLocationText(String msg) { if (locStatusTxt != null) locStatusTxt.setText("Location: " + msg); }
 
+    // ---------- T-Shape Spin Fly-In + Japanese Sakura Wind Vortex ----------
+    private void initSakuraPetals() {
+        long seed = 0x5A1C07A1L;
+        for (int i = 0; i < sakTheta.length; i++) {
+            seed = seed * 6364136223846793005L + 1442695040888963407L;
+            float r0 = ((seed >>> 33) & 0xFFFF) / 65535f;
+            seed = seed * 6364136223846793005L + 1442695040888963407L;
+            float r1 = ((seed >>> 33) & 0xFFFF) / 65535f;
+            seed = seed * 6364136223846793005L + 1442695040888963407L;
+            float r2 = ((seed >>> 33) & 0xFFFF) / 65535f;
+            sakTheta[i] = r0 * 6.2831853f;
+            sakRad[i]   = 0.14f + r1 * 0.34f;
+            sakYOff[i]  = -0.34f + r2 * 0.62f;
+            sakSize[i]  = 8f + r1 * 11f;
+            sakSpd[i]   = 3.4f + r2 * 2.8f;
+            sakSpin[i]  = r0 * 6.2831853f;
+            sakColor[i] = SAKURA_PAL[i % SAKURA_PAL.length];
+            sakIsBlossom[i] = (i % 6 == 0);
+        }
+    }
+
+    private void startHeroEntrance() {
+        if (glSlot == null || glScene == null || curTab != TAB_HOME) return;
+        entranceRunning = true;
+        entranceSwitchedPose = false;
+        entranceStartMs = SystemClock.uptimeMillis();
+        glScene.setPose("flyspin");
+        glScene.setRotation(0.08f + (float) (Math.PI * 3.0), 0f);
+        glSlot.setTranslationX(-dp(52));
+        glSlot.setTranslationY(-dp(130));
+        glSlot.setScaleX(0.46f);
+        glSlot.setScaleY(0.46f);
+        if (sakuraBack != null) sakuraBack.setVisibility(View.VISIBLE);
+        if (sakuraFront != null) sakuraFront.setVisibility(View.VISIBLE);
+        glSlot.removeCallbacks(entranceTick);
+        glSlot.postOnAnimation(entranceTick);
+    }
+
+    private void stopHeroEntrance() {
+        entranceRunning = false;
+        if (glSlot != null) {
+            glSlot.removeCallbacks(entranceTick);
+            glSlot.setTranslationX(0f);
+            glSlot.setTranslationY(0f);
+            glSlot.setScaleX(1f);
+            glSlot.setScaleY(1f);
+        }
+        if (sakuraBack != null) sakuraBack.setVisibility(View.GONE);
+        if (sakuraFront != null) sakuraFront.setVisibility(View.GONE);
+    }
+
+    private final Runnable entranceTick = new Runnable() {
+        @Override public void run() {
+            if (!entranceRunning || glSlot == null || glScene == null || curTab != TAB_HOME) {
+                stopHeroEntrance();
+                return;
+            }
+            long el = SystemClock.uptimeMillis() - entranceStartMs;
+            if (el >= ENTRANCE_TOTAL_MS) {
+                stopHeroEntrance();
+                glScene.setRotation(0.08f, 0f);
+                return;
+            }
+            if (el <= ENTRANCE_FLIGHT_MS) {
+                float u = Math.min(1f, el / (float) ENTRANCE_FLIGHT_MS);
+                float inv = 1f - u;
+                float ease = 1f - inv * inv * inv;
+                // Silky overshoot landing scale (0.46 -> 1.05 -> 1.00)
+                float bounce = (u > 0.72f) ? (float) Math.sin((u - 0.72f) / 0.28f * Math.PI) * 0.045f : 0f;
+                float sc = 0.46f + 0.54f * ease + bounce;
+                glSlot.setScaleX(sc);
+                glSlot.setScaleY(sc);
+                glSlot.setTranslationX(-dp(52) * (1f - ease));
+                glSlot.setTranslationY(-dp(130) * (1f - ease) - dp(10) * bounce * 8f);
+                // Smooth decelerating 540-degree 3D T-Shape spin!
+                float spinLeft = (float) Math.pow(inv, 1.85) * (float) (Math.PI * 3.0);
+                glScene.setRotation(0.08f + spinLeft, -0.08f * (1f - ease));
+                if (!entranceSwitchedPose && u >= 0.66f) {
+                    entranceSwitchedPose = true;
+                    glScene.setPose(poseIdForLabel(HERO_POSES[heroPoseIdx]));
+                    glScene.triggerTapReaction();
+                    glScene.triggerBlink();
+                }
+            } else {
+                glSlot.setTranslationX(0f);
+                glSlot.setTranslationY(0f);
+                glSlot.setScaleX(1f);
+                glSlot.setScaleY(1f);
+                if (!entranceSwitchedPose) {
+                    entranceSwitchedPose = true;
+                    glScene.setPose(poseIdForLabel(HERO_POSES[heroPoseIdx]));
+                    glScene.setRotation(0.08f, 0f);
+                }
+            }
+            if (sakuraBack != null) sakuraBack.invalidate();
+            if (sakuraFront != null) sakuraFront.invalidate();
+            glSlot.postOnAnimation(this);
+        }
+    };
+
+    private final class SakuraVortexView extends View {
+        private final boolean frontLayer;
+        private final Paint pFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pWind = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path petalPath = new Path();
+        private final Path windPath = new Path();
+
+        SakuraVortexView(Context c, boolean front) {
+            super(c);
+            this.frontLayer = front;
+            setClickable(false);
+            setFocusable(false);
+            pWind.setStyle(Paint.Style.STROKE);
+            pWind.setStrokeCap(Paint.Cap.ROUND);
+        }
+
+        @Override public boolean onTouchEvent(MotionEvent e) { return false; }
+
+        @Override protected void onDraw(Canvas canvas) {
+            if (!entranceRunning) return;
+            int w = getWidth(), h = getHeight();
+            if (w <= 0 || h <= 0) return;
+            float tSec = (SystemClock.uptimeMillis() - entranceStartMs) * 0.001f;
+            float totalSec = ENTRANCE_TOTAL_MS * 0.001f;
+            float life = Math.min(1f, tSec / totalSec);
+            float env = life < 0.14f ? (life / 0.14f) : (life > 0.68f ? (1f - (life - 0.68f) / 0.32f) : 1f);
+            env = Math.max(0f, Math.min(1f, env));
+            if (env <= 0.01f) return;
+
+            float cx = w * 0.44f;
+            float cy = h * 0.36f;
+
+            // Back-layer luminous sakura wind aura behind her spin
+            if (!frontLayer) {
+                int auraA = (int) (env * (1f - life * 0.55f) * 95f);
+                pFill.setShader(new RadialGradient(cx, cy, w * 0.42f,
+                    (auraA << 24) | 0xFFD6E8, 0x00FFD6E8, Shader.TileMode.CLAMP));
+                canvas.drawCircle(cx, cy, w * 0.42f, pFill);
+                pFill.setShader(null);
+            }
+
+            // Gossamer swirling wind-ribbon arcs circling her body!
+            float windEnv = life < 0.72f ? env * (1f - life * 0.75f) : 0f;
+            if (windEnv > 0.04f) {
+                for (int ri = 0; ri < 3; ri++) {
+                    boolean isFrontArc = (ri % 2 == 0);
+                    if (isFrontArc != frontLayer) continue;
+                    float rx = w * (0.26f + ri * 0.09f + life * 0.16f);
+                    float ry = rx * 0.30f;
+                    float yMid = cy + dp((ri - 1) * 44f - 28f * life);
+                    float ang = tSec * (4.2f - ri * 0.6f) + ri * 2.1f;
+                    float x0 = cx + (float) Math.cos(ang) * rx;
+                    float y0 = yMid + (float) Math.sin(ang) * ry;
+                    float xm = cx + (float) Math.cos(ang + 1.0f) * rx * 1.06f;
+                    float ym = yMid + (float) Math.sin(ang + 1.0f) * ry * 1.06f;
+                    float x1 = cx + (float) Math.cos(ang + 2.0f) * rx;
+                    float y1 = yMid + (float) Math.sin(ang + 2.0f) * ry;
+                    windPath.reset();
+                    windPath.moveTo(x0, y0);
+                    windPath.quadTo(xm, ym, x1, y1);
+                    pWind.setStrokeWidth(dp(2.6f - ri * 0.4f));
+                    int wa = (int) (windEnv * (155 - ri * 25));
+                    pWind.setColor((wa << 24) | (ri == 1 ? 0xFFFFFF : 0xFFE0EE));
+                    canvas.drawPath(windPath, pWind);
+                }
+            }
+
+            // Sculpted notched pink Japanese sakura petals & 5-petal blossoms in 3D helical wind vortex!
+            for (int i = 0; i < sakTheta.length; i++) {
+                float theta = sakTheta[i] + tSec * sakSpd[i] * (1f - 0.32f * life);
+                float depth = (float) Math.sin(theta);
+                boolean isFront = depth >= 0f;
+                if (isFront != frontLayer) continue;
+
+                float spread = 1f + life * 0.85f;
+                float r = w * sakRad[i] * spread;
+                float px = cx + (float) Math.cos(theta) * r;
+                float py = cy + h * sakYOff[i] * (0.65f + 0.45f * life)
+                    + depth * dp(32f)
+                    + (float) Math.sin(tSec * 3.1f + sakSpin[i]) * dp(12f)
+                    + (life * life * dp(58f));
+
+                float depthScale = isFront ? (0.95f + depth * 0.30f) : (0.68f + depth * 0.16f);
+                float sz = dp(sakSize[i]) * depthScale * (1f - life * 0.15f);
+                int pa = (int) (env * (isFront ? 240f : 165f));
+                pFill.setColor((pa << 24) | (sakColor[i] & 0x00FFFFFF));
+
+                canvas.save();
+                canvas.translate(px, py);
+                canvas.rotate((float) Math.toDegrees(sakSpin[i] + tSec * 3.6f * (i % 2 == 0 ? 1f : -1f)));
+                float tumble = 0.42f + 0.58f * Math.abs((float) Math.cos(tSec * 4.5f + sakSpin[i]));
+                canvas.scale(tumble, 1f);
+
+                if (sakIsBlossom[i]) {
+                    drawSinglePetal(sz * 0.62f);
+                    for (int k = 0; k < 5; k++) {
+                        canvas.save();
+                        canvas.rotate(k * 72f);
+                        canvas.translate(0f, -sz * 0.42f);
+                        canvas.drawPath(petalPath, pFill);
+                        canvas.restore();
+                    }
+                    pFill.setColor((pa << 24) | 0xFFE599);
+                    canvas.drawCircle(0f, 0f, Math.max(1.5f, sz * 0.15f), pFill);
+                } else {
+                    drawSinglePetal(sz);
+                    canvas.drawPath(petalPath, pFill);
+                }
+                canvas.restore();
+            }
+        }
+
+        private void drawSinglePetal(float s) {
+            // Classic Japanese sakura petal silhouette: tapered base + soft rounded heart-notched tip!
+            petalPath.reset();
+            petalPath.moveTo(0f, s * 0.55f);
+            petalPath.cubicTo(-s * 0.62f, s * 0.18f, -s * 0.52f, -s * 0.55f, -s * 0.14f, -s * 0.62f);
+            petalPath.lineTo(0f, -s * 0.36f);
+            petalPath.lineTo(s * 0.14f, -s * 0.62f);
+            petalPath.cubicTo(s * 0.52f, -s * 0.55f, s * 0.62f, s * 0.18f, 0f, s * 0.55f);
+            petalPath.close();
+        }
+    }
+
     void onResume() {
         if (curTab == TAB_HOME || curTab == TAB_STUDIO) { glActive = true; if (glHost != null) glHost.resume(); }
+        if (entranceArmed && curTab == TAB_HOME && root != null) {
+            entranceArmed = false;
+            root.post(this::startHeroEntrance);
+        }
         refresh();
     }
 
-    void onPause() { glActive = false; if (glHost != null) glHost.pause(); }
+    void onPause() {
+        stopHeroEntrance();
+        entranceArmed = true;
+        glActive = false;
+        if (glHost != null) glHost.pause();
+    }
 
     void onDestroy() {
         glActive = false;

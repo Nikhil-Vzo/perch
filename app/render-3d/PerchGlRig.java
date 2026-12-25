@@ -858,6 +858,20 @@ final class PerchGlRig {
             setMorphTarget(M_RELAXED, 0.15f);
             for (int i = 0; i < tgtRot.length; i++) tgtRot[i] = 0f;
             setHandFlat(true); setHandFlat(false);
+        } else if (p.equals("flyspin")) {
+            // Joyful soaring T-Shape entrance spin (arms gracefully outstretched, happy wind-blown smile!)
+            setMorphTarget(M_HAPPY, 0.90f);
+            for (int i = 0; i < tgtRot.length; i++) tgtRot[i] = 0f;
+            setB(B_SPINE, 0.06f, 0f, 0f);
+            setB(B_CHEST, 0.04f, 0f, 0f);
+            setB(B_HEAD, -0.06f, 0f, 0.04f);
+            setB(B_L_UPPER_ARM, -0.04f, -0.05f, 0.06f);
+            setB(B_R_UPPER_ARM, -0.04f, 0.05f, -0.06f);
+            setB(B_L_UPPER_LEG, -0.10f, 0f, 0.05f);
+            setB(B_L_LOWER_LEG, 0.28f, 0f, 0f);
+            setB(B_R_UPPER_LEG, 0.06f, 0f, -0.05f);
+            setB(B_R_LOWER_LEG, 0.16f, 0f, 0f);
+            setHandOpen(true); setHandOpen(false);
         } else if (p.equals("wave") || p.equals("wave2") || p.equals("peek") || p.equals("strip")) {
             setMorphTarget(M_HAPPY, 0.95f);
             setB(B_SPINE, 0f, -0.04f, -0.025f);
