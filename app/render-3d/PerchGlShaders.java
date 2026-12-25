@@ -225,11 +225,11 @@ final class PerchGlShaders {
         "    vec3 cloudCol = mix(mix(cloudSh, vec3(1.0, 0.99, 0.975), smoothstep(0.12, 0.04, y)), vec3(0.86, 0.80, 0.95), uNight * 0.65);\n" +
         "    col = mix(col, cloudCol, cl * (0.72 - 0.24 * uNight));\n" +
         "  }\n" +
-        "  // Curved S-wave status-bar veil bleeding softly into the sky below\n" +
-        "  if (uTopScrim > 0.01 && y > 0.105 && y < 0.215) {\n" +
-        "    float wave = 0.128 + 0.008 * sin(vUv.x * 6.28318 + 0.5);\n" +
-        "    float band = smoothstep(wave - 0.018, wave + 0.008, y) * (1.0 - smoothstep(wave + 0.022, wave + 0.072, y));\n" +
-        "    col = mix(col, mix(vec3(0.64, 0.58, 0.76), vec3(0.22, 0.18, 0.34), uNight), band * uTopScrim * 0.62);\n" +
+        "  // Pronounced curved S-wave status-bar veil bleeding softly into the Home sky\n" +
+        "  if (uTopScrim > 0.01 && y > 0.092 && y < 0.245) {\n" +
+        "    float wave = 0.130 + 0.018 * sin(vUv.x * 6.28318 + 0.55);\n" +
+        "    float band = smoothstep(wave - 0.020, wave + 0.006, y) * (1.0 - smoothstep(wave + 0.018, wave + 0.095, y));\n" +
+        "    col = mix(col, mix(vec3(0.66, 0.56, 0.84), vec3(0.24, 0.18, 0.38), uNight), band * uTopScrim * 0.85);\n" +
         "  }\n" +
         "  // Rolling dreamy lavender bokeh hills at bottom (Y-band culled!)\n" +
         "  if (y > 0.81) {\n" +

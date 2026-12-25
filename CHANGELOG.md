@@ -1,5 +1,9 @@
 # Changelog
 
+## v3.9.11 (2026-12-25) — Deeper Curved S-Wave & Nav-Bar Color Bleed
+- **AI top bar (`Main.java` `StripBgView`):** Deepened the asymmetric S-wave (`+18 px` cradle under Perch to `-24 px` lift across the status bar), bumped strip window height to `256 px`, strengthened the curved rim stroke (`2.2 px`), and added a `50 px` translucent pastel color bleed (`0x78` → `0x32` → `0x00`) flowing directly through the status/nav bar below.
+- **Home screen (`PerchGlShaders.java`):** Deepened the matching S-wave veil amplitude (`0.018`) and bleed depth so the curved tint reads clearly across the top band into the Home sky.
+
 ## v3.9.10 (2026-12-25) — Curved S-Wave Top Bar & Home Status-Bar Bleed
 - **AI top bar (`Main.java` `StripBgView`):** Replaced the flat horizontal bottom edge with a subtle asymmetric cubic-Bezier S-wave that dips gently under Perch's shoulders and lifts softly across the status bar, paired with an `18 px` translucent pastel color bleed fading into the bar below (window height `220 px`, zero per-frame shader cost via offscreen `Bitmap` cache).
 - **Home screen (`PerchGlShaders.java`):** Replaced the straight horizontal status-bar veil with a matching curved S-wave veil bleeding softly into the pastel Home sky.
