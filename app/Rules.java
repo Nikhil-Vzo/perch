@@ -142,7 +142,7 @@ final class Rules {
   String[] patterns={"launcher","camera","note","keep","contacts","dialer","mms","messag","whatsapp","telegram","maps","gallery","photos","alarm","clock","filemanager","recorder","settings","video","youtube","chrome","browser","gmail","android.gm","calculator","calendar","music","spotify","classroom","docs","reader","vending","instagram","chatgpt","gemini","bard","googlequicksearchbox"};
   String[] keys={"Home","Camera","Notes","Notes","Phone","Phone","Messages","Messages","Messages","Messages","Maps","Photos","Photos","Clock","Clock","Files","Recorder","Settings","Video","Video","Browser","Browser","Mail","Mail","Math","Calendar","Music","Music","Study","Study","Study","Store","Social","AI","AI","AI","Search"};
   for(int i=0;i<patterns.length;i++)if(pkg.contains(patterns[i]))return keys[i];
-  // Additions verified against the packages actually installed on Nikhil's phone.
+  // Additions verified against the packages actually installed on Friend's phone.
   if(pkg.equals("local.c2.perch"))return "Perch";
   if(pkg.contains("fmradio")||pkg.contains("fm_radio"))return "Radio";
   if(pkg.contains("magisk"))return "Root";
@@ -727,7 +727,7 @@ final class Rules {
   return u*u*p0+2f*u*t*p1+t*t*p2;
  }
  static String safeLockGreeting(long timeMs){
-  return safeLockGreeting(timeMs,"Nikhil");
+  return safeLockGreeting(timeMs,"Friend");
  }
  static String safeDisplayName(String raw){
   if(raw==null)return "";
@@ -741,7 +741,7 @@ final class Rules {
  }
  static String displayNameOr(String rawName){
   String name=safeDisplayName(rawName);
-  return name.isEmpty()?"Nikhil":name;
+  return name.isEmpty()?"Friend":name;
  }
  static String safeLockGreeting(long timeMs,String rawName){
   String name=displayNameOr(rawName);
