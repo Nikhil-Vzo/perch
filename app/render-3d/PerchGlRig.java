@@ -795,6 +795,36 @@ final class PerchGlRig {
         if (p.equals("doublepeace")) {
             applyDoublePeaceExact();
             setMorphTarget(M_HAPPY, 0.95f);
+        } else if (p.equals("wink_waist")) {
+            // Hero signature: playful wink, left upright Peace sign, right hand resting on waist!
+            applyDoublePeaceExact();
+            setBQ(B_HIPS, 0.03f, -0.05f, 0.035f, 0.9977f);
+            setBQ(B_SPINE, -0.01f, 0.03f, -0.025f, 0.9992f);
+            setBQ(B_HEAD, -0.04f, -0.05f, -0.075f, 0.9951f);
+            setBQ(B_R_SHOULDER, -0.02f, -0.02f, -0.03f, 0.9991f);
+            setBQ(B_R_UPPER_ARM, -0.22f, -0.10f, 0.36f, 0.9006f);
+            setBQ(B_R_LOWER_ARM, 0.15927f, -0.01751f, 0.73398f, 0.66000f);
+            setBQ(B_R_HAND, 0.03399f, -0.02424f, -0.07193f, 0.99654f);
+            setHandNaturalRelaxed(false);
+            setMorphTarget(M_BLINK_L, 1.0f);
+            setMorphTarget(M_HAPPY, 0.32f);
+        } else if (p.equals("waist")) {
+            // Confident cute double hands on waist (hips-forward contrapposto, straight wrists!)
+            applyDoublePeaceExact();
+            setBQ(B_HIPS, 0.03f, 0.03f, -0.032f, 0.9986f);
+            setBQ(B_SPINE, -0.015f, -0.02f, 0.022f, 0.9994f);
+            setBQ(B_HEAD, -0.035f, 0.04f, 0.055f, 0.9971f);
+            setBQ(B_L_SHOULDER, -0.02f, 0.02f, 0.03f, 0.9991f);
+            setBQ(B_L_UPPER_ARM, -0.24609f, 0.15552f, -0.32461f, 0.89993f);
+            setBQ(B_L_LOWER_ARM, 0.15927f, 0.01751f, -0.73398f, 0.66000f);
+            setBQ(B_L_HAND, 0.03399f, 0.02424f, 0.07193f, 0.99654f);
+            setBQ(B_R_SHOULDER, -0.02f, -0.02f, -0.03f, 0.9991f);
+            setBQ(B_R_UPPER_ARM, -0.24609f, -0.15552f, 0.32461f, 0.89993f);
+            setBQ(B_R_LOWER_ARM, 0.15927f, -0.01751f, 0.73398f, 0.66000f);
+            setBQ(B_R_HAND, 0.03399f, -0.02424f, -0.07193f, 0.99654f);
+            setHandNaturalRelaxed(true);
+            setHandNaturalRelaxed(false);
+            setMorphTarget(M_HAPPY, 0.88f);
         } else if (p.equals("peace")) {
             // Left hand exact OWNverse V-sign, right hand gracefully relaxed by hip!
             applyDoublePeaceExact();
@@ -1511,7 +1541,7 @@ final class PerchGlRig {
         // 6. Auto-blink + 5-vowel lip-sync (aa / ih / ou / ee / oh!)
         if (speakRemaining > 0f) { speakRemaining = Math.max(0f, speakRemaining - dt); speakClock += dt; }
         float autoBlink = updateBlink(dt);
-        if (sleepy || curPose.equals("blink") || curPose.equals("wink")) autoBlink = 0f;
+        if (sleepy || curPose.equals("blink") || curPose.equals("wink") || curPose.equals("wink_waist")) autoBlink = 0f;
         updateFaceMorphs(autoBlink);
     }
 

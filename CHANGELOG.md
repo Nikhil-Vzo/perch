@@ -1,5 +1,15 @@
 # Changelog
 
+## v3.12.0 (2026-12-25)
+
+- **Complete glassmorphic Companion Studio UI renovation (PerchStudioUi.java):** Replaced the single scrolling list with 4 connected screens and a persistent glowing bottom navigation bar (Home, Studio, Perch, More).
+- **Home screen:** Full-bleed dreamy violet-lavender bokeh backdrop (ssets/ui/bg_home.jpg), shared live 3D TextureView hero stage cycling charming signature poses (Wink + Waist, Double Peace, Hands on Waist — never Walk), floating speech bubble, Online status pill, two gradient shortcut cards, and Quick Actions row.
+- **Pose & Animation Studio:** Dedicated live 3D stage with concentric halo backdrop, Default / AvatarSample A headshot thumbnails, Zoom / Full camera toggle, quick-pose right rail, and frosted bottom sheet separated into Poses, Dances, and Auto tabs with live Apply to Home & Lock button.
+- **Perch & More screens:** Cozy dusk bedroom Location preview thumbnail, Try a Pose 3×2 grid + extra expressions row, vivid #7D59FF custom StateListDrawable toggle switches, Curved S-Wave / Straight border-shape pill selector, character customization cards, and offline permission status badges.
+- **24 solid Material VectorDrawable icons & R.java build step:** Added es/drawable/ic_*.xml and generated R.java via apt package -f -m -J build/gen in uild.ps1.
+- **Two new signature poses (PerchGlRig.java):** Added wink_waist (playful wink with bright open eye, upright left Peace sign, right hand on waist) and waist (double hands on waist).
+- **Verified on RMX1941:** 18,089 unit checks passed, zero logcat errors, APK 4,955,691 B (sha256: 3a63054af84e744b2d3868e4268b5b71700c6959261117ed2b92b4c99df52eaa).
+
 ## v3.10.3 (2026-12-25) — Wide-Shoulder Everyday Walk (OWNverse-Matched Posture)
 - **Replaced hunched Mixamo `catwalkWalking.vrma` with a clean, symmetrical, wide-shoulder everyday walk (`render-3d/bake-vrma.mjs` → `assets/anims/walk.p3a`):**
   - Inspected OWNverse VRM Viewer (`vrm-viewer.ownverse.world`) and discovered `catwalkWalking.vrma` pinched both clavicles forward/downward (`L_Sh yaw=-16..-10°, roll=-11..-8°`; `R_Sh yaw=+2..+18°, roll=+2..+11°`) with asymmetric arms.

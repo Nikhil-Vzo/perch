@@ -66,15 +66,17 @@ public class Main extends Activity {
  }
 
  static final String[] HOME_POSES = {
-  "Auto", "Double Peace", "Peace", "Standing", "A-Shape", "T-Shape", "Walk", "Typing", "Rumba", "Hip-Hop", "Wave", "Happy", "Think", "Clap", "Relax", "Nap"
+  "Auto", "Double Peace", "Wink + Waist", "Hands on Waist", "Peace", "Standing", "A-Shape", "T-Shape", "Walk", "Typing", "Rumba", "Hip-Hop", "Wave", "Happy", "Think", "Clap", "Relax", "Nap"
  };
- static final String[] EVENT_POSES = { "Auto", "Double Peace", "Peace", "Wave", "Happy", "Typing", "Rumba", "Hip-Hop", "Walk", "Clap", "Wink" };
+ static final String[] EVENT_POSES = { "Auto", "Double Peace", "Wink + Waist", "Peace", "Wave", "Happy", "Typing", "Rumba", "Hip-Hop", "Walk", "Clap", "Wink" };
  static final String[] ENERGY_MODES = { "Calm", "Lively", "Party" };
 
  static String poseId(String label) {
   if (label == null) return "";
   switch (label) {
    case "Double Peace": return "doublepeace";
+   case "Wink + Waist": return "wink_waist";
+   case "Hands on Waist": return "waist";
    case "Standing": return "standing";
    case "Peace": return "peace";
    case "A-Shape": return "ashape";
@@ -266,6 +268,7 @@ public class Main extends Activity {
  }
 
  SharedPreferences p; LinearLayout box; TextView status, locStatus, wallStatus, privStatus;
+ PerchStudioUi studioUi;
  LocationManager locMgr; LocationListener locListener; Handler uiHandler = new Handler();
  Runnable locTimeout = () -> stopLocation("Location timed out");
  static final int REQ_LOC = 42;
@@ -367,6 +370,7 @@ public class Main extends Activity {
  }
 
  void refresh() {
+  if (studioUi != null) { studioUi.refresh(); return; }
   boolean usage = getSystemService(AppOpsManager.class).checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), PK) == 0;
   status.setText((!Settings.canDrawOverlays(this) ? "Overlay permission needed" : p.getBoolean("enabled", false) ? serviceState : "Paused") + "   ·   App access " + (usage ? "available" : "off"));
   if (wallStatus != null) wallStatus.setText("Live wallpaper: " + (isWallActive(this) ? "Active (Living 3D Home ON)" : "Not set — tap below to enable"));
@@ -378,6 +382,7 @@ public class Main extends Activity {
   if (locMgr != null && locListener != null) { try { locMgr.removeUpdates(locListener); } catch (SecurityException ignored) {} }
   locListener = null;
   if (locStatus != null) locStatus.setText("Location: " + msg);
+  if (studioUi != null) studioUi.updateLocationText(msg);
  }
 
  void checkLocation() {
@@ -423,6 +428,7 @@ public class Main extends Activity {
 
  protected void onPause() {
   uiHandler.removeCallbacks(statusCheck);
+  if (studioUi != null) studioUi.onPause();
   super.onPause();
   if (locListener != null) stopLocation("Cancelled (app left foreground)");
  }
@@ -432,13 +438,29 @@ public class Main extends Activity {
   if (serviceState.equals("Stopped")) launch(this, "");
   long t = SystemClock.elapsedRealtime();
   if (serviceState.equals("Running") && t - lastOpenCmd > 90000) { lastOpenCmd = t; hint(this, "open"); }
+  if (studioUi != null) studioUi.onResume();
   statusCheck.run();
+ }
+
+ protected void onDestroy() {
+  uiHandler.removeCallbacks(statusCheck);
+  if (studioUi != null) { studioUi.onDestroy(); studioUi = null; }
+  super.onDestroy();
  }
 
  protected void onCreate(Bundle state) {
   super.onCreate(state);
   p = prefs(this);
   updateStripSlotFromPrefs(this);
+  getWindow().setStatusBarColor(0xFF1F1733);
+  getWindow().setNavigationBarColor(0xFF1C142E);
+  studioUi = new PerchStudioUi(this, p);
+  setContentView(studioUi.build());
+  if (!p.contains("enabled") && Settings.canDrawOverlays(this)) { p.edit().putBoolean("enabled", true).apply(); launch(this, "wave"); }
+ }
+
+ @SuppressWarnings("unused")
+ private void buildLegacyScrollUiUnused() {
   ScrollView sc = new ScrollView(this); sc.setBackgroundColor(0xfffff8e9);
   box = new LinearLayout(this); box.setOrientation(1); box.setPadding(dp(20), dp(16), dp(20), dp(32)); sc.addView(box); setContentView(sc);
   if (!p.contains("enabled") && Settings.canDrawOverlays(this)) { p.edit().putBoolean("enabled", true).apply(); launch(this, "wave"); }
@@ -519,7 +541,7 @@ public class Main extends Activity {
   toggle("lockBubble", "Greeting bubble on lockscreen", true);
   toggle("homeTopBand", "Ambient top band on Home (fills notch area)", true);
   picker("borderStyle", "Border shape (top bar & Home veil)", new String[] { "Curved S-Wave", "Straight" }, "Curved S-Wave");
-  label("Pose & Animation Studio (3.10.3)", 20);
+  label("Pose & Animation Studio (3.11.0)", 20);
   picker("character", "3D Character", CHARACTERS, CHARACTERS[0]);
   picker("homePose", "Home & Lock position / dance", HOME_POSES, "Auto");
   picker("animCharging", "Animation while charging", EVENT_POSES, "Happy");
