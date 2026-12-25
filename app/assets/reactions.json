@@ -1,6 +1,6 @@
-﻿{
+{
  "Camera": [
-  "Hold stillâ€¦ perfect.",
+  "Hold still… perfect.",
   "Wait! That was my blinking face.",
   "Portrait or adventure?",
   "Do I need to fix my hair?",
@@ -16,7 +16,7 @@
  ],
  "Notes": [
   "Writing down an idea?",
-  "Java notes, Friend?",
+  "Java notes, Nikhil?",
   "Save that edge case!",
   "Another edge case to note?",
   "Bullet points or doodles?",
@@ -44,7 +44,7 @@
   "Big paragraph incoming?",
   "Quick reply or long story?",
   "Send or overthink it?",
-  "Typingâ€¦ deletingâ€¦ typingâ€¦",
+  "Typing… deleting… typing…",
   "One meme can't hurt, right?",
   "Did they reply yet? Read it!"
  ],
@@ -70,7 +70,7 @@
   "Five more minutes?",
   "Snooze button is right there.",
   "Early bird or late owl?",
-  "Tick tock, Friend."
+  "Tick tock, Nikhil."
  ],
  "Files": [
   "Looking for that download?",
@@ -118,8 +118,8 @@
   "Home screen, my favorite stage."
  ],
  "First unlock": [
-  "Welcome back, Friend!",
-  "Weâ€™re up, Friend!",
+  "Welcome back, Nikhil!",
+  "We’re up, Nikhil!",
   "Fresh battery, fresh start.",
   "Let's make today compile."
  ],
@@ -136,46 +136,46 @@
   "Cordless again. Adventure!"
  ],
  "Other": [
-  "Whatâ€™s the mission?",
-  "Iâ€™ll ride along.",
+  "What’s the mission?",
+  "I’ll ride along.",
   "You lead this time.",
-  "Letâ€™s see whatâ€™s here.",
+  "Let’s see what’s here.",
   "Something new?",
   "Room for one more?",
-  "Iâ€™ve got the top seat.",
-  "Iâ€™ll take the window seat.",
+  "I’ve got the top seat.",
+  "I’ll take the window seat.",
   "New territory, huh?",
   "Let's pretend we know this app.",
   "This app looks mysterious."
  ],
  "Ring": [
-  "Friend, someoneâ€™s ringing! Pick up?",
-  "Incoming call, Friend!",
+  "Nikhil, someone’s ringing! Pick up?",
+  "Incoming call, Nikhil!",
   "Pick up! Or send a text?",
   "Phone's doing the loud thing!"
  ],
  "Alarm": [
-  "Friend, alarm time!",
-  "Rise and shine, Friend!",
-  "Rise and grind, Friend!",
+  "Nikhil, alarm time!",
+  "Rise and shine, Nikhil!",
+  "Rise and grind, Nikhil!",
   "Snooze is a trap. Move!"
  ],
  "Peek": [
   "What are we writing?",
-  "Psstâ€¦ is that Java?",
-  "Iâ€™ll just peek over here!",
+  "Psst… is that Java?",
+  "I’ll just peek over here!",
   "Another clever idea?",
-  "Iâ€™ll stay out of the way.",
-  "Type away. Iâ€™m just stretching.",
-  "Iâ€™m peeking over the edge!",
+  "I’ll stay out of the way.",
+  "Type away. I’m just stretching.",
+  "I’m peeking over the edge!",
   "Is that a variable name?",
   "Writing comments? Nice.",
   "I'm just here for the code."
  ],
  "Study": [
-  "One DSA problem, Friend?",
+  "One DSA problem, Nikhil?",
   "Java time! Try a tiny example.",
-  "Whatâ€™s the time complexity?",
+  "What’s the time complexity?",
   "One more problem before bed?",
   "Explain the loop to me.",
   "Edge cases first, always."
@@ -230,7 +230,7 @@
  ],
  "Social": [
   "One scroll or twenty?",
-  "Quick break, Friend?",
+  "Quick break, Nikhil?",
   "One scroll. Famous last words.",
   "Hey, that post is funny!",
   "Share? Double tap? Scroll?"
@@ -248,7 +248,7 @@
   "One search, infinite tabs."
  ],
  "Night": [
-  "Try one dry run, Friend.",
+  "Try one dry run, Nikhil.",
   "What if the array is empty?",
   "Can you solve it in O(n)?",
   "Remember the base case!",
@@ -280,12 +280,12 @@
   "Tap something. I'm curious!"
  ],
  "Quiet": [
-  "Iâ€™ll keep you company.",
+  "I’ll keep you company.",
   "Just stretching my pixels.",
   "Tiny tea break?",
-  "Iâ€™m practicing my wink.",
+  "I’m practicing my wink.",
   "I found a comfy spot up here.",
-  "Iâ€™ll be quiet for a bit.",
+  "I’ll be quiet for a bit.",
   "This corner is growing on me.",
   "I wonder what clouds taste like.",
   "It's peaceful up here.",
@@ -293,7 +293,7 @@
   "No rush. I'm staying put."
  ],
  "Collection": [
-  "Iâ€™ve got {frames} frames. This oneâ€™s my favorite.",
+  "I’ve got {frames} frames. This one’s my favorite.",
   "I know {lines} lines. Want a wink instead?",
   "All {frames} frames and I still blink first.",
   "Guess who packed {lines} lines in here?",
@@ -302,7 +302,7 @@
   "Every frame is a mood."
  ],
  "Sleepy": [
-  "Five more minutesâ€¦",
+  "Five more minutes…",
   "Wake me if the code compiles.",
   "Dreaming in Java.",
   "Saving my energy for later.",
@@ -316,15 +316,15 @@
   "My arms still work!",
   "Your turn. Roll those shoulders.",
   "Look how tall I am today!",
-  "Reach for the sky, Friend!",
+  "Reach for the sky, Nikhil!",
   "Wiggle those fingers!"
  ],
  "Focus": [
-  "Iâ€™ll guard the semicolons.",
+  "I’ll guard the semicolons.",
   "Take it one test case at a time.",
   "Thinking counts as progress.",
   "Draw the pointers on paper?",
-  "Iâ€™ll hold the edge cases.",
+  "I’ll hold the edge cases.",
   "No rush. Trace one example.",
   "One loop at a time.",
   "You've got this, coder.",
@@ -333,7 +333,7 @@
  "Brightness increase": [
   "MY EYES!",
   "Are we trying to contact the sun?",
-  "Friend, I'm right here. I can see you.",
+  "Nikhil, I'm right here. I can see you.",
   "Is this a phone or a flashlight?",
   "Ahh! Warn me first!",
   "Is it noon already?"
@@ -391,7 +391,7 @@
   "Seat belt on. Offline mode."
  ],
  "Flashlight": [
-  "Detective Friend reporting for duty.",
+  "Detective Nikhil reporting for duty.",
   "Did you lose something again?",
   "Are we investigating a crime scene?",
   "Whoa, bright idea!",
@@ -436,7 +436,7 @@
   "I'm running out of energy...",
   "Emergency snack required.",
   "Find my charger, please.",
-  "Snack time, Friend! Charger?",
+  "Snack time, Nikhil! Charger?",
   "15%? Crisis mode!"
  ],
  "Full battery": [
@@ -497,13 +497,13 @@
  ],
  "Root": [
   "Root access? You're the boss.",
-  "Flashing zips again, Friend?",
+  "Flashing zips again, Nikhil?",
   "Careful in there, okay?",
   "Magisk module check?",
   "Did you back up first?",
   "System tweaking time?",
   "Don't break your phone!",
-  "Superuser Friend to the rescue."
+  "Superuser Nikhil to the rescue."
  ],
  "Airplane off": [
   "Back online! Signal returned.",
@@ -513,7 +513,7 @@
   "Signals are alive again!"
  ],
  "Pause": [
-  "See you later, Friend.",
+  "See you later, Nikhil.",
   "Pausing for a bit? I'll wait.",
   "Tiny break, big smile.",
   "Resting my pixels. Bye!",
@@ -521,7 +521,7 @@
   "Wave when you're back!"
  ],
  "Morning": [
-  "Morning, Friend. Coffee first?",
+  "Morning, Nikhil. Coffee first?",
   "Ready for college, champ?",
   "New day, new Java bugs!",
   "Stretch it out. Early start!",
@@ -603,7 +603,7 @@
   "Photo while on the cord? Cute!"
  ],
  "cb:Night>Video": [
-  "Night video break, Friend?",
+  "Night video break, Nikhil?",
   "One video before sleep?",
   "Midnight shows hit different.",
   "Late-night episode? Be careful!",
@@ -652,7 +652,7 @@
  "mood:supportive": [
   "Go on, you're doing great.",
   "I'm right here while you code.",
-  "Proud of your progress, Friend.",
+  "Proud of your progress, Nikhil.",
   "One step at a time. I'll wait.",
   "You make it look easy.",
   "You've got this. Truly."
@@ -660,7 +660,7 @@
  "mood:sleepy": [
   "Bedtime hits different, yawn.",
   "My pixels are sleepy too.",
-  "Rest those eyes, Friend.",
+  "Rest those eyes, Nikhil.",
   "Even code needs a night's sleep.",
   "Sweet dreams of clean compiles.",
   "Okay, one yawn and bed."
@@ -684,7 +684,7 @@
  "mood:confused": [
   "Wait, what just happened?",
   "So many apps, so fast!",
-  "My head is spinning, Friend!",
+  "My head is spinning, Nikhil!",
   "Did we skip three apps?",
   "Whoa, slow down a second!",
   "Switching fast? I'm dizzy!"
@@ -705,7 +705,7 @@
  "Messages#hi": [
   "Kisko message kar rahe ho?",
   "Reply jaldi, warna ghost!",
-  "Typingâ€¦ typingâ€¦ kya likha?"
+  "Typing… typing… kya likha?"
  ],
  "Notes#hi": [
   "Java ke notes bana rahe ho?",
@@ -719,7 +719,7 @@
  ],
  "Night#hi": [
   "Raat ke raat code mat karo!",
-  "Sone ka time ho gaya, Friend!",
+  "Sone ka time ho gaya, Nikhil!",
   "Ek aur test case, phir sona?"
  ],
  "Home#hi": [
@@ -752,7 +752,7 @@
  ],
  "Brightness increase#hi": [
   "Arre! Aankh jal gayi meri!",
-  "Itni brightness kyun, Friend?",
+  "Itni brightness kyun, Nikhil?",
   "Suraj phone mein aa gaya!"
  ],
  "Wi-Fi on#hi": [
@@ -767,16 +767,16 @@
  ],
  "Battery low#hi": [
   "Battery khatam ho rahi hai!",
-  "Charger nikaalo jaldi, Friend!",
+  "Charger nikaalo jaldi, Nikhil!",
   "Kam battery, tension mat lo!"
  ],
  "Perch#hi": [
   "Arre, meri app kholi tumne!",
-  "Mujhe kaise chalaoge, Friend?",
+  "Mujhe kaise chalaoge, Nikhil?",
   "Yahan aaye? Mera ghar hai!"
  ],
  "Pause#hi": [
-  "Phir milenge, Friend!",
+  "Phir milenge, Nikhil!",
   "Thoda break le lo, main rukti hoon.",
   "Bye bye, jaldi wapas aana!"
  ],
@@ -797,7 +797,7 @@
  ],
  "Flashlight on": [
   "Let there be light!",
-  "Torch on! Bright idea, Friend.",
+  "Torch on! Bright idea, Nikhil.",
   "Flashlight on. Who goes there?",
   "Beam me up, brightness!",
   "Light on! The dark is scared.",
@@ -853,7 +853,7 @@
  ],
  "Games": [
   "Game on! Beat your high score!",
-  "One more level, Friend?",
+  "One more level, Nikhil?",
   "Puzzle solved or boss fight?",
   "Gaming time! I'm on your team.",
   "Careful, games are addictive!",
@@ -865,12 +865,12 @@
   "Healthy streak: keep it going!",
   "Water break and stretch too?",
   "Fitness mode! I'm cheering.",
-  "One step at a time, Friend.",
+  "One step at a time, Nikhil.",
   "Yoga, gym, or a nice walk?"
  ],
  "Food": [
   "Food app? What's cooking?",
-  "Hungry again, Friend?",
+  "Hungry again, Nikhil?",
   "Order something tasty?",
   "Recipe hunt or snack run?",
   "I hope it's biryani time.",
@@ -889,7 +889,7 @@
   "Is it raining outside?",
   "Forecast says: be prepared!",
   "Sunny, rainy, or cloudy?",
-  "Look at those clouds, Friend.",
+  "Look at those clouds, Nikhil.",
   "Weather app? Stay comfy out there."
  ],
  "News": [
@@ -987,5 +987,71 @@
   "Only {size} left? We're running out of room, clean something!",
   "Storage is almost full ? {size} free. Toss some junk?",
   "Free space is down to {size}. Even I'm feeling cramped."
+ ],
+ "PdfSleep": [
+  "Okay, you study… I better sleep.",
+  "PDF opened. My brain just clocked out.",
+  "Wake me up when you actually finish page one.",
+  "Too many words. I'm taking a power nap."
+ ],
+ "PdfSleep#hi": [
+  "PDF khol liya? Main sone ja rahi hoon, tum padho!",
+  "Padhai shuru? Chalo goodnight!",
+  "Notes padh lo, main bas aankh band kar rahi hoon…",
+  "Page 1 khatam ho toh utha dena."
+ ],
+ "Shopping": [
+  "Wait—are we actually buying this or just window shopping again?",
+  "My wallet is shaking just looking at your cart.",
+  "Add to cart, stare at it, close app. Classic.",
+  "Do we REALLY need that, or is it 2 AM impulse?"
+ ],
+ "Shopping#hi": [
+  "Sach mein lena hai ya bas cart bhar ke chhodna hai?",
+  "Cart dekh ke mujhe dar lag raha hai!",
+  "Add to cart, price dekho, app band—classic.",
+  "Sale ke naam pe phir se lootne wale ho?"
+ ],
+ "Doomscroll": [
+  "Still scrolling? You've been on this app forever.",
+  "Okay, seriously, put the phone down for a minute.",
+  "One more reel? You said that ten reels ago.",
+  "Your thumb needs a break more than your feed."
+ ],
+ "Doomscroll#hi": [
+  "Bas kar bhai, kitna scroll karoge?",
+  "Ek aur reel? Yeh das reels pehle bhi bola tha!",
+  "Thoda break le lo, aankhein thak jayengi.",
+  "Padhai / kaam yaad hai ya bhool gaye?"
+ ],
+ "LowBattery": [
+  "I'm fading… please get the charger…",
+  "Battery under 15%… going into power-save nap.",
+  "Plug me in before everything goes dark!"
+ ],
+ "LowBattery#hi": [
+  "Battery 15% se kam… main behosh ho rahi hoon…",
+  "Charger lagao jaldi, power khatam ho rahi hai!",
+  "Andhera chha raha hai… charger do!"
+ ],
+ "Muted": [
+  "Hello?! Did you just mute me?",
+  "Zero volume? Fine, I'll talk with my eyes.",
+  "Silence mode? Rude, but okay."
+ ],
+ "Muted#hi": [
+  "Arre, mujhe mute kar diya?!",
+  "Volume zero? Theek hai, main chup hi rehti hoon.",
+  "Awaaz band kar di? Bura laga mujhe."
+ ],
+ "LateNightTyping": [
+  "Late-night typing? Who are we texting at this hour?",
+  "2 AM grind? Respect, just don't forget to sleep.",
+  "Night owl mode activated!"
+ ],
+ "LateNightTyping#hi": [
+  "Raat ko itni typing? Kya scene hai?",
+  "Itni raat ko kaam ya chatting? So bhi jaana!",
+  "Night owl mode on hai aaj!"
  ]
 }

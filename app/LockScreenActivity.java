@@ -33,9 +33,18 @@ import android.widget.TextView;
  * on a dedicated EGL14/Choreographer GLThread with smooth drag-to-rotate inertia,
  * living arm/waist/hair motion, tap reactions, safe non-private greetings, and
  * effortless swipe-up / button unlock (never blocks PIN/pattern/calls).
+ *
+ * Perch 3.15: separate lockscreen entrance animation (lockEntranceStyle) sharing the
+ * 5 random full-body entrances + petal vortex (PerchEntranceFx) with the Perch app.
  */
 public class LockScreenActivity extends Activity implements SurfaceHolder.Callback, GlHost.Callbacks {
  static final String EXTRA_PREVIEW = "preview";
+ static final long ENTRANCE_FLIGHT_MS = PerchEntranceFx.ENTRANCE_FLIGHT_MS;
+ static final long ENTRANCE_TOTAL_MS = PerchEntranceFx.ENTRANCE_TOTAL_MS;
+ static final float FINAL_X = 0.50f, FINAL_BY = 0.79f, FINAL_HS = 0.50f;
+
+ private static int lastLockKind = -1;
+
  static String[] tapLines(String rawName) {
   String name = Rules.displayNameOr(rawName);
   return new String[] {
@@ -51,11 +60,17 @@ public class LockScreenActivity extends Activity implements SurfaceHolder.Callba
  private GlHost gl;
  private SurfaceView surfaceView;
  private TextView clockView, badgeView;
+ private PerchEntranceFx.VortexView vortexBack, vortexFront;
  private final Rules.InertiaYaw inertia = new Rules.InertiaYaw();
  private final Handler ui = new Handler(Looper.getMainLooper());
+ private final java.util.Random entranceRng = new java.util.Random();
  private boolean previewMode = false;
  private boolean dragLockedHorizontal = false;
  private boolean unlockTriggered = false;
+ private boolean entranceRunning = false;
+ private boolean entranceSwitchedPose = false;
+ private int entranceKind = -1;
+ private long entranceStartMs = 0L;
  private float prevTouchX = 0f, prevTouchY = 0f;
  private int viewW = 720, viewH = 1560;
  private int tapIndex = 0;
@@ -91,14 +106,131 @@ public class LockScreenActivity extends Activity implements SurfaceHolder.Callba
     lastMinute = ms / 60000L;
     updateEnvAndText(ms);
    }
-   // Adaptive ProMotion-like pacing: 60 fps while dragging/spinning/reacting, 30 fps calm idle.
+   // Adaptive ProMotion-like pacing: 60 fps while entrance/dragging/spinning, 30 fps calm idle.
    boolean idle30 = Main.prefs(LockScreenActivity.this).getBoolean("idle30fps", true);
-   boolean busy = inertia.dragging || Math.abs(inertia.yawVel) > 0.08f
+   boolean busy = entranceRunning || inertia.dragging || Math.abs(inertia.yawVel) > 0.08f
      || (SystemClock.elapsedRealtime() - lastInteractMs) < 3500L;
    if (gl != null) gl.setMinFrameIntervalNs((idle30 && !busy) ? 31_000_000L : 0L);
    ui.postDelayed(this, 500L);
   }
  };
+
+ // ---------- Perch 3.15: separate lockscreen entrance animation ----------
+ private final Runnable entranceTick = new Runnable() {
+  @Override public void run() {
+   if (!entranceRunning || scene == null || isFinishing()) return;
+   long el = SystemClock.uptimeMillis() - entranceStartMs;
+   if (el >= ENTRANCE_TOTAL_MS) {
+    finishEntrance();
+    return;
+   }
+   if (el <= ENTRANCE_FLIGHT_MS) {
+    float u = Math.min(1f, el / (float) ENTRANCE_FLIGHT_MS);
+    float inv = 1f - u;
+    float ease = 1f - inv * inv * inv;
+
+    float startX = 0.46f, startBy = 0.58f, startHs = 0.54f;
+    float startYaw = (float) (Math.PI * 3.0), bank = 0f;
+    if (entranceKind == PerchEntranceFx.KIND_CORKSCREW_STAR) {
+     startX = 0.80f; startBy = 0.54f; startHs = 0.48f;
+     startYaw = (float) (Math.PI * 2.0);
+     bank = -0.18f * inv;
+    } else if (entranceKind == PerchEntranceFx.KIND_DOUBLE_PEACE_DROP) {
+     startX = 0.44f; startBy = 0.42f; startHs = 0.52f; startYaw = 0f;
+     float bounce = (u > 0.65f) ? (float) Math.sin((u - 0.65f) / 0.35f * Math.PI) * 0.06f : 0f;
+     startBy -= bounce;
+    } else if (entranceKind == PerchEntranceFx.KIND_BALLET_PIROUETTE) {
+     startX = 0.44f; startBy = 0.68f; startHs = 0.56f;
+     startYaw = (float) (Math.PI * 4.0);
+    } else if (entranceKind == PerchEntranceFx.KIND_SIDE_GLIDE) {
+     startX = -0.02f; startBy = 0.72f; startHs = 0.56f;
+     startYaw = 0.85f; bank = 0.14f * inv;
+    }
+
+    float cx = startX + (FINAL_X - startX) * ease;
+    float by = startBy + (FINAL_BY - startBy) * ease;
+    float hs = startHs + (FINAL_HS - startHs) * ease;
+    scene.setTransform(cx, by, hs, bank, 1f);
+    float spinLeft = (float) Math.pow(inv, 1.85) * startYaw;
+    scene.setRotation(spinLeft, -0.06f * inv);
+    if (!entranceSwitchedPose && u >= 0.64f) {
+     entranceSwitchedPose = true;
+     scene.setPose(Main.livePoseFor(LockScreenActivity.this, Main.livePlugged, false, false));
+     scene.triggerTapReaction();
+     scene.triggerBlink();
+    }
+   } else {
+    if (!entranceSwitchedPose) {
+     entranceSwitchedPose = true;
+     scene.setPose(Main.livePoseFor(LockScreenActivity.this, Main.livePlugged, false, false));
+    }
+    scene.setTransform(FINAL_X, FINAL_BY, FINAL_HS, 0f, 1f);
+    scene.setRotation(0f, 0f);
+   }
+   if (vortexBack != null && vortexBack.isRunning()) vortexBack.invalidate();
+   if (vortexFront != null && vortexFront.isRunning()) vortexFront.invalidate();
+   if (surfaceView != null) surfaceView.postOnAnimation(this);
+  }
+ };
+
+ private void startLockEntrance() {
+  if (scene == null || entranceRunning) return;
+  String style = Main.prefs(this).getString("lockEntranceStyle", "Random");
+  int kind = PerchEntranceFx.resolveKind(style, lastLockKind, entranceRng);
+  if (kind < 0 || !Main.prefs(this).getBoolean("lockInteractive", true) && !previewMode) {
+   stopLockEntrance(true);
+   return;
+  }
+  lastLockKind = kind;
+  entranceKind = kind;
+  entranceSwitchedPose = false;
+  entranceRunning = true;
+  entranceStartMs = SystemClock.uptimeMillis();
+
+  boolean petals = Main.prefs(this).getBoolean("entrancePetals", true);
+  int pal = PerchEntranceFx.paletteForKind(kind);
+  if (petals) {
+   if (vortexBack != null) vortexBack.start(entranceStartMs, ENTRANCE_TOTAL_MS, pal);
+   if (vortexFront != null) vortexFront.start(entranceStartMs, ENTRANCE_TOTAL_MS, pal);
+  } else {
+   if (vortexBack != null) vortexBack.stop();
+   if (vortexFront != null) vortexFront.stop();
+  }
+  scene.setPose(PerchEntranceFx.flyPoseForKind(kind));
+  scene.setTransform(0.46f, 0.58f, 0.54f, 0f, 1f);
+  scene.setRotation((float) (Math.PI * 3.0), 0f);
+  if (gl != null) gl.setMinFrameIntervalNs(0L);
+  if (surfaceView != null) {
+   surfaceView.removeCallbacks(entranceTick);
+   surfaceView.postOnAnimation(entranceTick);
+  }
+ }
+
+ private void finishEntrance() {
+  entranceRunning = false;
+  if (surfaceView != null) surfaceView.removeCallbacks(entranceTick);
+  if (vortexBack != null) vortexBack.stop();
+  if (vortexFront != null) vortexFront.stop();
+  if (scene != null) {
+   scene.setTransform(FINAL_X, FINAL_BY, FINAL_HS, 0f, 1f);
+   scene.setRotation(0f, 0f);
+   updateEnvAndText(System.currentTimeMillis());
+  }
+  ui.removeCallbacks(uiTick);
+  ui.post(uiTick);
+ }
+
+ private void stopLockEntrance(boolean resetPose) {
+  entranceRunning = false;
+  if (surfaceView != null) surfaceView.removeCallbacks(entranceTick);
+  if (vortexBack != null) vortexBack.stop();
+  if (vortexFront != null) vortexFront.stop();
+  if (resetPose && scene != null) {
+   scene.setTransform(FINAL_X, FINAL_BY, FINAL_HS, 0f, 1f);
+   scene.setRotation(0f, 0f);
+   scene.setPose(Main.livePoseFor(this, Main.livePlugged, false, false));
+  }
+ }
 
  @Override protected void onCreate(Bundle savedInstanceState) {
   super.onCreate(savedInstanceState);
@@ -126,6 +258,11 @@ public class LockScreenActivity extends Activity implements SurfaceHolder.Callba
   surfaceView = new SurfaceView(this);
   surfaceView.getHolder().addCallback(this);
   root.addView(surfaceView, new FrameLayout.LayoutParams(-1, -1));
+
+  // 3D-layered entrance petals/wind: back layer sits behind Perch, front layer swirls over everything
+  // (100% touch-transparent, auto View.GONE at rest -> 0% CPU).
+  vortexBack = new PerchEntranceFx.VortexView(this, false);
+  root.addView(vortexBack, new FrameLayout.LayoutParams(-1, -1));
 
   // Status-bar clearance: under wm overscan 0,200,0,0, Activity y=0 is physical y=200.
   // Status bar occupies Activity y=0..56 (physical 200..256), so dp(40) (~80px) lands at physical y=280.
@@ -182,15 +319,19 @@ public class LockScreenActivity extends Activity implements SurfaceHolder.Callba
   ulp.setMargins(dp(16), 0, dp(16), dp(24));
   root.addView(unlockPill, ulp);
 
+  vortexFront = new PerchEntranceFx.VortexView(this, true);
+  root.addView(vortexFront, new FrameLayout.LayoutParams(-1, -1));
+
   setContentView(root);
 
   scene = new PerchGlScene(this);
   scene.setDrawBackdrop(true);
   // Framed for overscanned 720x1360 Activity viewport: clears bubble above & unlock pill below!
-  scene.setTransform(0.5f, 0.79f, 0.50f, 0f, 1f);
+  scene.setTransform(FINAL_X, FINAL_BY, FINAL_HS, 0f, 1f);
+  scene.setRotation(0f, 0f);
   gl = new GlHost("PerchLockGL", Process.THREAD_PRIORITY_DISPLAY, false, this);
 
-  currentMsg = Rules.safeLockGreeting(System.currentTimeMillis(), Main.prefs(this).getString("lockName", "Friend"));
+  currentMsg = Rules.safeLockGreeting(System.currentTimeMillis(), Main.prefs(this).getString("lockName", "Nikhil"));
   bubblePopAtMs = SystemClock.elapsedRealtime();
   updateEnvAndText(System.currentTimeMillis());
 
@@ -224,7 +365,7 @@ public class LockScreenActivity extends Activity implements SurfaceHolder.Callba
    scene.setEnvironment(pal[0], pal[1], pal[2], isNight, Main.livePlugged, true, 0f);
    scene.setLipSyncEnabled(Main.prefs(this).getBoolean("lipSync", true));
    scene.setEnergy(Main.energyMult(Main.prefs(this).getString("animEnergy", "Lively")));
-   scene.setPose(Main.livePoseFor(this, Main.livePlugged, false, false));
+   if (!entranceRunning) scene.setPose(Main.livePoseFor(this, Main.livePlugged, false, false));
    boolean bubble = Main.prefs(this).getBoolean("lockBubble", true);
    scene.setBubbleText(bubble ? currentMsg : "", 1f, 1f);
   }
@@ -283,7 +424,7 @@ public class LockScreenActivity extends Activity implements SurfaceHolder.Callba
     lastInteractMs = t;
     boolean tapped = (action == MotionEvent.ACTION_UP) && inertia.endDrag(x, y, t);
     if (tapped) {
-     String[] lines = tapLines(Main.prefs(this).getString("lockName", "Friend"));
+     String[] lines = tapLines(Main.prefs(this).getString("lockName", "Nikhil"));
      currentMsg = lines[tapIndex % lines.length];
      tapIndex++;
      bubblePopAtMs = t;
@@ -321,6 +462,7 @@ public class LockScreenActivity extends Activity implements SurfaceHolder.Callba
  }
 
  private void finishCleanly() {
+  stopLockEntrance(false);
   finish();
   overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
  }
@@ -342,12 +484,14 @@ public class LockScreenActivity extends Activity implements SurfaceHolder.Callba
   Main.Stage st = Main.stageInstance;
   if (st != null) st.onLockOverlayVisibilityChanged(true);
   if (gl != null) gl.resume();
+  if (!entranceRunning) startLockEntrance();
   ui.removeCallbacks(uiTick);
   ui.post(uiTick);
  }
 
  @Override protected void onPause() {
   ui.removeCallbacks(uiTick);
+  stopLockEntrance(true);
   Main.liveLockActivityVisible = false;
   Main.Stage st = Main.stageInstance;
   if (st != null) st.onLockOverlayVisibilityChanged(false);
@@ -356,10 +500,11 @@ public class LockScreenActivity extends Activity implements SurfaceHolder.Callba
  }
 
  @Override protected void onDestroy() {
+  ui.removeCallbacksAndMessages(null);
+  stopLockEntrance(false);
   Main.liveLockActivityVisible = false;
   Main.Stage st = Main.stageInstance;
   if (st != null) st.onLockOverlayVisibilityChanged(false);
-  ui.removeCallbacksAndMessages(null);
   if (receiverRegistered) {
    try { unregisterReceiver(closeRx); } catch (IllegalArgumentException ignored) {}
    receiverRegistered = false;

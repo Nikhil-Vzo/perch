@@ -33,7 +33,6 @@ import org.json.*;
 public class Main extends Activity {
  static final String PLAN = "1234567 21:00 23:00 Java + DSA";
  static final String PK = "local.c2.perch";
- static long lastOpenCmd = 0;
  static SharedPreferences prefs(Context c) { return c.getSharedPreferences("perch", 0); }
  static String serviceState = "Stopped";
 
@@ -268,7 +267,7 @@ public class Main extends Activity {
   } catch (RuntimeException e) { return false; }
  }
 
- SharedPreferences p; LinearLayout box; TextView status, locStatus, wallStatus, privStatus;
+ SharedPreferences p;
  PerchStudioUi studioUi;
  LocationManager locMgr; LocationListener locListener; Handler uiHandler = new Handler();
  Runnable locTimeout = () -> stopLocation("Location timed out");
@@ -276,80 +275,6 @@ public class Main extends Activity {
  static final int REQ_PHOTOS = 43;
 
  int dp(int n) { return (int) (n * getResources().getDisplayMetrics().density); }
-
- TextView label(String t, int size) {
-  TextView l = new TextView(this); l.setText(t); l.setTextColor(0xff33294c); l.setTextSize(size); l.setPadding(0, dp(9), 0, dp(6)); box.addView(l); return l;
- }
-
- void button(LinearLayout row, String t, View.OnClickListener f) {
-  Button b = new Button(this); b.setText(t); b.setAllCaps(false); b.setOnClickListener(f); b.setTextColor(0xff432c74);
-  row.addView(b, new LinearLayout.LayoutParams(0, -2, 1));
- }
-
- LinearLayout row() { LinearLayout r = new LinearLayout(this); box.addView(r); return r; }
-
- void toggle(final String key, String title, boolean def) {
-  Switch s = new Switch(this); s.setText(title); s.setTextColor(0xff33294c); s.setTextSize(16); s.setMinHeight(dp(49)); s.setChecked(p.getBoolean(key, def)); box.addView(s);
-  s.setOnCheckedChangeListener((b, v) -> {
-   p.edit().putBoolean(key, v).apply();
-   updateStripSlotFromPrefs(this);
-   launch(this, "");
-   notifyWall();
-   if (key.equals("chatter") && !v) hint(this, "chatterOff");
-  });
- }
-
- void picker(final String key, String title, final String[] options, final String def) {
-  label(title, 15);
-  Spinner sp = new Spinner(this);
-  ArrayAdapter<String> ad = new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, options);
-  sp.setAdapter(ad);
-  String cur = p.getString(key, def);
-  int sel = 0;
-  for (int i = 0; i < options.length; i++) if (options[i].equals(cur)) { sel = i; break; }
-  sp.setSelection(sel);
-  sp.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-   boolean init = true;
-   @Override public void onItemSelected(AdapterView<?> parent, View view, int pos, long id) {
-    if (init) { init = false; return; }
-    String choice = options[pos];
-    p.edit().putString(key, choice).apply();
-    if ("homePose".equals(key)) { liveEventPose = ""; liveEventPoseUntilMs = 0L; }
-    if ("character".equals(key)) {
-     final Stage st = stageInstance;
-     final String cid = characterId(choice);
-     if (st != null && st.handler != null) st.handler.post(() -> { if (st.peekHands != null) st.peekHands.setCharacter(cid); });
-    }
-    Toast.makeText(Main.this, title + ": " + choice, Toast.LENGTH_SHORT).show();
-   }
-   @Override public void onNothingSelected(AdapterView<?> parent) {}
-  });
-  box.addView(sp);
- }
-
- void slider(final String key, String title, int initial, int max, int min, String unit) {
-  TextView l = label(title + "   " + p.getInt(key, initial) + unit, 15);
-  SeekBar s = new SeekBar(this); s.setMax(max - min); s.setProgress(p.getInt(key, initial) - min); box.addView(s);
-  final int[] dragStart = { p.getInt(key, initial) };
-  s.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-   public void onProgressChanged(SeekBar b, int v, boolean u) {
-    l.setText(title + "   " + (v + min) + unit);
-    p.edit().putInt(key, v + min).apply();
-    updateStripSlotFromPrefs(Main.this);
-   }
-   public void onStartTrackingTouch(SeekBar b) { dragStart[0] = p.getInt(key, initial); }
-   public void onStopTrackingTouch(SeekBar b) {
-    int nowVal = p.getInt(key, initial);
-    updateStripSlotFromPrefs(Main.this);
-    launch(Main.this, "");
-    if (nowVal != dragStart[0]) {
-     if (key.equals("size")) hint(Main.this, nowVal > dragStart[0] ? "sizeUp" : "sizeDown");
-     else if (key.equals("y")) hint(Main.this, nowVal > dragStart[0] ? "moveDown" : "moveUp");
-     else if (key.equals("x")) hint(Main.this, nowVal > dragStart[0] ? "moveRight" : "moveLeft");
-    }
-   }
-  });
- }
 
  void start(String pose) {
   if (!Settings.canDrawOverlays(this)) {
@@ -371,18 +296,13 @@ public class Main extends Activity {
  }
 
  void refresh() {
-  if (studioUi != null) { studioUi.refresh(); return; }
-  boolean usage = getSystemService(AppOpsManager.class).checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), PK) == 0;
-  status.setText((!Settings.canDrawOverlays(this) ? "Overlay permission needed" : p.getBoolean("enabled", false) ? serviceState : "Paused") + "   ·   App access " + (usage ? "available" : "off"));
-  if (wallStatus != null) wallStatus.setText("Live wallpaper: " + (isWallActive(this) ? "Active (Living 3D Home ON)" : "Not set — tap below to enable"));
-  if (privStatus != null) privStatus.setText("Message/call access: " + (notificationAccessEnabled(this) ? "granted" : "not granted") + "   ·   Typing access: " + (typingAccessEnabled(this) ? "granted" : "not granted"));
+  if (studioUi != null) studioUi.refresh();
  }
 
  void stopLocation(String msg) {
   uiHandler.removeCallbacks(locTimeout);
   if (locMgr != null && locListener != null) { try { locMgr.removeUpdates(locListener); } catch (SecurityException ignored) {} }
   locListener = null;
-  if (locStatus != null) locStatus.setText("Location: " + msg);
   if (studioUi != null) studioUi.updateLocationText(msg);
  }
 
@@ -391,7 +311,12 @@ public class Main extends Activity {
    requestPermissions(new String[] { android.Manifest.permission.ACCESS_COARSE_LOCATION }, REQ_LOC); return;
   }
   locMgr = getSystemService(LocationManager.class);
-  if (locMgr == null || !locMgr.isLocationEnabled()) { stopLocation("Off (enable GPS/Location in Settings)"); return; }
+  if (locMgr == null || !locMgr.isLocationEnabled()) {
+   boolean plane = false;
+   try { plane = Settings.Global.getInt(getContentResolver(), Settings.Global.AIRPLANE_MODE_ON, 0) != 0; } catch (RuntimeException ignored) {}
+   stopLocation(plane ? "Off (Airplane mode · enable Location to check)" : "Off (enable GPS/Location in Settings)");
+   return;
+  }
   Location last = null;
   try { last = locMgr.getLastKnownLocation(LocationManager.NETWORK_PROVIDER); } catch (SecurityException | IllegalArgumentException ignored) {}
   long now = System.currentTimeMillis();
@@ -443,8 +368,6 @@ public class Main extends Activity {
   Stage stOpen = stageInstance;
   if (stOpen != null) stOpen.onPerchAppVisibilityChanged(true);
   if (serviceState.equals("Stopped")) launch(this, "");
-  long t = SystemClock.elapsedRealtime();
-  if (serviceState.equals("Running") && t - lastOpenCmd > 90000) { lastOpenCmd = t; hint(this, "open"); }
   if (studioUi != null) studioUi.onResume();
   statusCheck.run();
  }
@@ -464,151 +387,6 @@ public class Main extends Activity {
   studioUi = new PerchStudioUi(this, p);
   setContentView(studioUi.build());
   if (!p.contains("enabled") && Settings.canDrawOverlays(this)) { p.edit().putBoolean("enabled", true).apply(); launch(this, "wave"); }
- }
-
- @SuppressWarnings("unused")
- private void buildLegacyScrollUiUnused() {
-  ScrollView sc = new ScrollView(this); sc.setBackgroundColor(0xfffff8e9);
-  box = new LinearLayout(this); box.setOrientation(1); box.setPadding(dp(20), dp(16), dp(20), dp(32)); sc.addView(box); setContentView(sc);
-  if (!p.contains("enabled") && Settings.canDrawOverlays(this)) { p.edit().putBoolean("enabled", true).apply(); launch(this, "wave"); }
-  label("Friend’s Perch", 30).setTypeface(Typeface.DEFAULT_BOLD);
-  status = label("", 14);
-  LinearLayout r = row();
-  button(r, "Start", v -> start("happy"));
-  button(r, "Pause", v -> { pause(this); refresh(); Toast.makeText(this, "See you later, Friend.", Toast.LENGTH_SHORT).show(); });
-  label("Location (optional · foreground only)", 20);
-  locStatus = label("Location: Off", 14);
-  r = row();
-  button(r, "Check location", v -> checkLocation());
-  button(r, "Clear / Off", v -> stopLocation("Off"));
-  label("Coarse location checked once on tap while Perch is open. No background tracking, history, uploads, or coordinates on the strip.", 13);
-  label("Try a pose", 20);
-  r = row(); button(r, "Face", v -> start("idle")); button(r, "Wave", v -> start("wave")); button(r, "Nap", v -> start("nap"));
-  r = row(); button(r, "Stretch", v -> start("stand")); button(r, "Break", v -> start("rest")); button(r, "Surprise", v -> start("wow"));
-  r = row(); button(r, "Call", v -> start("Ring")); button(r, "Alarm", v -> start("Alarm")); button(r, "Peek", v -> start("Peek"));
-  r = row(); button(r, "Side-eye", v -> start("sideeye")); button(r, "Angry", v -> start("angry"));
-  label("Night study  ·  IST", 20);
-  label("3rd year B.Tech CSE   /   Semester 6 from Jan 4\nJava & DSA   ·   Monday = 1, Sunday = 7", 14);
-  toggle("college", "Weekdays from 7:30 AM · College", true);
-  toggle("study", "Study nudges", true);
-  label("Days   Start   End   Subject  ·  One session per line", 13);
-  box.setFocusableInTouchMode(true); box.requestFocus();
-  EditText plan = new EditText(this); plan.setText(p.getString("plan", PLAN)); plan.setTextSize(15); plan.setMinLines(2); plan.setTextColor(0xff33294c); plan.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff84644f)); box.addView(plan);
-  button(row(), "Save schedule", v -> {
-   String value = plan.getText().toString().trim();
-   try { Rules.study(value, 0); } catch (IllegalArgumentException e) { plan.setError("Example: 12345 21:00 23:00 DSA"); return; }
-   p.edit().putString("plan", value).apply(); launch(this, ""); Toast.makeText(this, "Schedule saved", Toast.LENGTH_SHORT).show();
-  });
-  label("Top strip", 20);
-  slider("x", "Left to right", 4, 100, 0, "%");
-  slider("size", "Character size", 98, 100, 55, "%");
-  slider("y", "Top to bottom", 100, 100, 0, "%");
-  label("Shrink her to give her more room to move vertically.", 13);
-  label("Living Mode (3.0)", 20);
-  wallStatus = label("", 14);
-  r = row();
-  button(r, "Set Home Wallpaper", v -> {
-   try {
-    Intent wi = new Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER);
-    wi.putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, new ComponentName(Main.this, HomeWall.class));
-    startActivity(wi);
-   } catch (ActivityNotFoundException e) {
-    try { startActivity(new Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER)); }
-    catch (ActivityNotFoundException ex) { Toast.makeText(Main.this, "Open Wallpaper settings and pick Perch Seamless Home", Toast.LENGTH_LONG).show(); }
-   }
-  });
-  button(r, "Preview Fly!", v -> {
-   if (!p.getBoolean("enabled", false) || !Settings.canDrawOverlays(Main.this)) { Toast.makeText(Main.this, "Tap Start first", Toast.LENGTH_SHORT).show(); return; }
-   startForegroundService(new Intent(Main.this, Stage.class).putExtra("cmd", "flyPreview"));
-  });
-  r = row();
-  button(r, "Test Return Home", v -> {
-   if (!isWallActive(Main.this)) { Toast.makeText(Main.this, "Set Home Wallpaper first to preview", Toast.LENGTH_SHORT).show(); return; }
-   triggerJumpDown();
-   Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-   try { startActivity(home); } catch (ActivityNotFoundException ignored) {}
-  });
-  button(r, "Preview Lockscreen", v -> {
-   Intent li = new Intent(Main.this, LockScreenActivity.class).putExtra(LockScreenActivity.EXTRA_PREVIEW, true);
-   try { startActivity(li); } catch (ActivityNotFoundException ignored) {}
-  });
-  button(row(), "Sync Lock Wallpaper to Live Home", v -> {
-   try {
-    WallpaperManager.getInstance(Main.this).clear(WallpaperManager.FLAG_LOCK);
-    Toast.makeText(Main.this, "Cleared separate lock image so ColorOS uses Live Home when supported.", Toast.LENGTH_LONG).show();
-   } catch (IOException | RuntimeException e) {
-    Toast.makeText(Main.this, "ColorOS kept separate lock wallpaper — Interactive Lockscreen covers it!", Toast.LENGTH_LONG).show();
-   }
-  });
-  toggle("classicCream", "Keep warm cream bg inside apps", true);
-  toggle("seamless", "Clean shadow rail inside apps", true);
-  toggle("lounge", "Full-width lounge when idle", true);
-  toggle("homeRotate", "Drag to rotate on Home (horizontal lock)", true);
-  toggle("lockInteractive", "Interactive 3D lockscreen (drag to spin)", true);
-  toggle("lockBubble", "Greeting bubble on lockscreen", true);
-  toggle("homeTopBand", "Ambient top band on Home (fills notch area)", true);
-  picker("borderStyle", "Border shape (top bar & Home veil)", new String[] { "Curved S-Wave", "Straight" }, "Curved S-Wave");
-  label("Pose & Animation Studio (3.11.0)", 20);
-  picker("character", "3D Character", CHARACTERS, CHARACTERS[0]);
-  picker("homePose", "Home & Lock position / dance", HOME_POSES, "Auto");
-  picker("animCharging", "Animation while charging", EVENT_POSES, "Happy");
-  picker("animMessage", "Animation on message / notification", EVENT_POSES, "Double Peace");
-  picker("animCall", "Animation on incoming call", EVENT_POSES, "Wave");
-  picker("animEnergy", "Animation energy", ENERGY_MODES, "Lively");
-  toggle("lipSync", "Speak with mouth animation (aa/ih/ou/ee/oh)", true);
-  label("Lockscreen customization (no PIN/password is ever set by Perch)", 16);
-  EditText lockName = new EditText(this);
-  lockName.setHint("Name shown on lock screen");
-  lockName.setSingleLine(true);
-  lockName.setText(p.getString("lockName", "Friend"));
-  lockName.setTextSize(15f);
-  lockName.setPadding(dp(12), dp(8), dp(12), dp(8));
-  box.addView(lockName);
-  button(row(), "Save lockscreen name", v -> {
-   String n = Rules.safeDisplayName(lockName.getText().toString());
-   if (n.isEmpty()) n = "Friend";
-   p.edit().putString("lockName", n).apply();
-   Toast.makeText(Main.this, "Lockscreen will greet " + n, Toast.LENGTH_SHORT).show();
-  });
-  label("Perch overlays ColorOS's lock screen and requests keyguard dismissal on swipe/tap — it never sets a PIN, pattern, or password. Vendor face unlock and swipe-only unlock keep working; hardware face-unlock itself is proprietary to ColorOS.", 13);
-  toggle("idle30fps", "Adaptive 60/30 fps battery pacing", true);
-  label("Real-time 3D OpenGL ES 2.0 companion with inertial drag-to-rotate, natural hair/body motion, spring flights, and 0% CPU when hidden or screen off.", 13);
-  label("Personality", 20);
-  toggle("cornerClock", "Small corner clock · IST", true);
-  toggle("chatter", "Occasional idle comments", true);
-  button(row(), "How many frames do you have?", v -> start("Collection"));
-  toggle("body", "Occasional full-body poses", true);
-  toggle("naps", "Random catnaps", true);
-  toggle("breaks", "Long-session reactions", true);
-  slider("minutes", "Break interval", 30, 90, 5, " min");
-  toggle("calls", "Ringing alerts", true);
-  toggle("alarms", "Scheduled alarm reactions", true);
-  toggle("peek", "Peek when keyboard opens", true);
-  toggle("messages", "WhatsApp / Telegram / call name awareness", true);
-  privStatus = label("Message/call access: checking...", 13);
-  r = row();
-  button(r, "Allow message access", v -> {
-   p.edit().putBoolean("messages", true).apply();
-   try { startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")); }
-   catch (ActivityNotFoundException e) { try { startActivity(new Intent(Settings.ACTION_SETTINGS)); } catch (ActivityNotFoundException ignored) {} }
-  });
-  toggle("typing", "Typing awareness (opt-in, on-device RAM only)", false);
-  button(row(), "Enable typing access", v -> {
-   p.edit().putBoolean("typing", true).apply();
-   try { startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); } catch (ActivityNotFoundException ignored) {}
-  });
-  toggle("threats", "Threat alerts (kill / storage hogs)", true);
-  label("Message access reads only app + contact/caller name from notifications (never message bodies). Typing awareness reads the text of the field you are typing in, skips password fields and banking apps, never saves or logs it. Threat alerts watch OOM/force-stop attempts and the largest storage apps. No network.", 13);
-  toggle("apps", "React to app switches", true);
-  label("Usage Access lets Perch recognize the foreground app while unlocked. No usage log or network access. Pause to stop, including after reboot.", 14);
-  label("Hermes 2.6 reactions", 20);
-  toggle("sysEvents", "System event reactions", true);
-  toggle("hinglish", "Hinglish captions (optional)", false);
-  label("Includes 1-step volume, Bluetooth, permission-free flashlight, local app label/description awareness, and optional count-only Photos check. No new network or image-content access.", 13);
-  if (checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
-   button(row(), "Allow photo count", v -> requestPermissions(new String[] { android.Manifest.permission.READ_EXTERNAL_STORAGE }, REQ_PHOTOS));
-  }
-  button(row(), "Manage Usage Access", v -> startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)));
  }
 
  public static class Stage extends Service implements Runnable {
@@ -655,6 +433,8 @@ public class Main extends Activity {
   boolean ringWowUsed = false, rotationPending = false;
   int battery = -1, lastOrientation = 1;
   long chargeStart = 0, airplaneAt = -100000L, rapidUntil = 0, softQuietUntil = 0;
+  long videoSocialStartAt = 0L, lastDoomscrollAt = -600000L, lastLowBatAt = -600000L, lastLateTypeAt = -300000L;
+  String videoSocialPkg = "";
   long lastBrightFire = -100000L, lastVolFire = -100000L, lastBtFire = -100000L;
   long brightCandAt = 0, volCandAt = 0, btCandAt = 0, lastSysFire = -100000L;
   int brightBase = -1, brightCand = -1, volBase = -1, volCand = -1, btBase = -1, btCand = -1;
@@ -715,6 +495,17 @@ public class Main extends Activity {
 
   void reactToApp(String rawKey, long tick, long end) {
    String key = rawKey;
+   if (rawKey.equals("PdfSleep")) {
+    chainNext = ""; chainAt = 0; lounging = false;
+    show("nap", caption("PdfSleep"), 11500);
+    priorityUntil = until;
+    return;
+   }
+   if (rawKey.equals("Shopping")) {
+    chainNext = ""; chainAt = 0; lounging = false;
+    show("wow", caption("Shopping"), 5200);
+    return;
+   }
    if (rawKey.equals("Photos")) {
     int n = photoCount(end);
     if (n >= 0) key = Rules.photoKey(n);
@@ -1089,8 +880,23 @@ public class Main extends Activity {
    });
   }
 
+  // Cancellable 820 ms safety net for the app->strip handoff: keeps stripGl/panel from ever
+  // getting stranded INVISIBLE if a fly overlay is dismissed early during rapid app switches.
+  final Runnable appReturnSafety = new Runnable() {
+   @Override public void run() {
+    if (!visible || stripRoot == null || panelHiddenForApp || panelHiddenForHome) return;
+    if (panel != null) { panel.setVisibility(View.VISIBLE); panel.invalidate(); }
+    if (stripGl != null) {
+     stripGl.setVisibility(View.VISIBLE);
+     stripGl.setActive(!keyboard && !kbdFlyDown && !kbdFlyUp);
+    }
+    if (stripBg != null) stripBg.invalidate();
+   }
+  };
+
   void onPerchAppVisibilityChanged(final boolean appVis) {
    handler.post(() -> {
+    handler.removeCallbacks(appReturnSafety);
     if (!visible || stripRoot == null) return;
     panelHiddenForApp = appVis;
     if (appVis) {
@@ -1103,18 +909,15 @@ public class Main extends Activity {
     } else {
      // App closed: fly her back up to her top bar perch if not locked or on Home wallpaper!
      if (!liveLockActivityVisible && !(liveWallVisible && !liveDrawerOpen) && !panelHiddenForHome) {
-      if (panel != null) panel.setVisibility(View.VISIBLE);
+      if (panel != null) { panel.setVisibility(View.VISIBLE); panel.invalidate(); }
       if (stripGl != null) { stripGl.setVisibility(View.VISIBLE); stripGl.setActive(false); }
+      if (stripBg != null) { stripBg.setVisibility(View.VISIBLE); stripBg.invalidate(); }
       startFlyToTop();
-      handler.postDelayed(() -> {
-       if (!panelHiddenForApp && !panelHiddenForHome && stripGl != null) {
-        stripGl.setVisibility(View.VISIBLE);
-        stripGl.setActive(!keyboard && !kbdFlyDown && !kbdFlyUp);
-       }
-      }, 820L);
+      handler.postDelayed(appReturnSafety, 820L);
      } else {
-      if (panel != null) panel.setVisibility(View.VISIBLE);
+      if (panel != null) { panel.setVisibility(View.VISIBLE); panel.invalidate(); }
       if (stripGl != null) { stripGl.setVisibility(View.VISIBLE); stripGl.setActive(!panelHiddenForHome && !keyboard && !kbdFlyDown && !kbdFlyUp); }
+      if (stripBg != null && !panelHiddenForHome) { stripBg.setVisibility(View.VISIBLE); stripBg.invalidate(); }
      }
     }
    });
@@ -1125,19 +928,30 @@ public class Main extends Activity {
    boolean hideForLock = liveLockActivityVisible;
    boolean hideForHome = liveWallVisible && !liveDrawerOpen && (s == Rules.PerchState.HOME || s == Rules.PerchState.FLY_TO_HOME);
    boolean shouldHide = hideForLock || hideForHome;
-   if (shouldHide != panelHiddenForHome) {
-    panelHiddenForHome = shouldHide;
-    stripRoot.setVisibility(shouldHide ? View.INVISIBLE : View.VISIBLE);
-    boolean showCompanion = !shouldHide && !panelHiddenForApp;
-    if (panel != null) panel.setVisibility(showCompanion ? View.VISIBLE : View.INVISIBLE);
-    if (stripGl != null) {
-     stripGl.setVisibility(showCompanion ? View.VISIBLE : View.INVISIBLE);
-     stripGl.setActive(showCompanion && !keyboard && !kbdFlyDown && !kbdFlyUp);
-    }
-    if (!shouldHide) {
-     if (stripBg != null) stripBg.invalidate();
-     if (panel != null && showCompanion) panel.invalidate();
-    }
+   boolean changed = shouldHide != panelHiddenForHome;
+   panelHiddenForHome = shouldHide;
+   handler.removeCallbacks(appReturnSafety);
+   if (shouldHide) {
+    liveFlyStripAlpha = 1f;
+    stripRoot.setAlpha(1f);
+    stripRoot.setVisibility(View.INVISIBLE);
+    if (panel != null) panel.setVisibility(View.INVISIBLE);
+    if (stripGl != null) { stripGl.setVisibility(View.INVISIBLE); stripGl.setActive(false); }
+    return;
+   }
+   // Idempotent restore: never leave stripRoot/panel/stripGl stuck INVISIBLE after
+   // App -> Settings -> Permission -> Back -> Home -> Lock -> Unlock rapid sequences.
+   stripRoot.setVisibility(View.VISIBLE);
+   if (!liveFlyOverlayActive) { liveFlyStripAlpha = 1f; stripRoot.setAlpha(1f); }
+   boolean showCompanion = !panelHiddenForApp;
+   if (panel != null) panel.setVisibility(showCompanion ? View.VISIBLE : View.INVISIBLE);
+   if (stripGl != null) {
+    stripGl.setVisibility(showCompanion ? View.VISIBLE : View.INVISIBLE);
+    stripGl.setActive(showCompanion && !keyboard && !kbdFlyDown && !kbdFlyUp);
+   }
+   if (changed) {
+    if (stripBg != null) stripBg.invalidate();
+    if (panel != null && showCompanion) panel.invalidate();
    }
   }
 
@@ -1247,7 +1061,12 @@ public class Main extends Activity {
    typingAt.put(group, t);
    chainNext = ""; chainAt = 0; lounging = false;
    lastContact = ""; lastAppLabel = "";
-   show(pickFor(key, t), caption(key), 3600);
+   if (Rules.isNight(System.currentTimeMillis()) && t - lastLateTypeAt >= 300000L) {
+    lastLateTypeAt = t;
+    show(pickFor("LateNightTyping", t), caption("LateNightTyping"), 4200);
+   } else {
+    show(pickFor(key, t), caption(key), 3600);
+   }
    android.util.Log.i("Perch", "typing hint " + key); // pool key only: typed text never leaves RAM
    wake();
   }
@@ -1485,6 +1304,12 @@ public class Main extends Activity {
     if (cur < 0 || max <= 1) return;
     if (volBase < 0) { volBase = cur; volCand = cur; volCandAt = t; return; }
     String ev = Rules.volumeEvent(volBase, cur, max);
+    if (cur == 0 && volBase > 0 && t - lastVolFire >= Rules.VOLUME_COOLDOWN_MS) {
+     volBase = cur; volCand = cur; volCandAt = t; lastVolFire = t;
+     chainNext = ""; chainAt = 0; lounging = false;
+     show(pickFor("Muted", t), caption("Muted"), 4500);
+     return;
+    }
     if (ev.isEmpty()) return;
     volBase = cur; volCand = cur; volCandAt = t;
     // Leading-edge delivery: one volume press reacts immediately (no 900ms stability wait).
@@ -1525,11 +1350,12 @@ public class Main extends Activity {
      }
      if (!livePerchAppVisible && !ringing) {
       String[] wPoses = { "doublepeace", "wave", "happy", "wink_waist", "peace" };
-      String[] wCaps = p.getBoolean("hinglish", false)
+      String[] wCaps = p.getBoolean("hinglish", true)
        ? new String[] { "Waapas aa gaye!", "Chalo kuch mast karte hain!", "Miss kiya mujhe?", "Ready ho?", "Hey! Welcome back!" }
        : new String[] { "Welcome back!", "Ooh, you're back!", "Ready for something fun?", "Missed me?", "Hi! Let's go!" };
       int wi = random.nextInt(wPoses.length);
-      show(wPoses[wi], wCaps[wi], 4200);
+      String fixedPose = PerchEntranceFx.unlockPoseId(p.getString("unlockGreetingPose", "Random"));
+      show(fixedPose.isEmpty() ? wPoses[wi] : fixedPose, wCaps[wi], 4200);
      }
      startFastWatcher();
      wake();
@@ -1558,6 +1384,11 @@ public class Main extends Activity {
      } else if (lvl >= 0) battery = lvl;
      if (nowPlugged && !wasCharging) { plugged = true; chargeStart = t; plugPending = true; }
      else if (!nowPlugged && wasCharging) { plugged = false; plugPending = false; }
+     if (lvl > 0 && lvl <= 15 && !nowPlugged && !ringing && t - lastLowBatAt >= 600000L && t >= priorityUntil) {
+      lastLowBatAt = t;
+      chainNext = ""; chainAt = 0; lounging = false;
+      show("nap", caption("LowBattery"), 6500);
+     }
      syncBridge(); notifyWall(); wake(); return;
     }
     if (Intent.ACTION_HEADSET_PLUG.equals(a)) {
@@ -1597,6 +1428,7 @@ public class Main extends Activity {
 
   void wake() {
    if (panel != null && !panelHiddenForHome) panel.invalidate();
+   if (stripBg != null && !panelHiddenForHome) stripBg.invalidate();
    handler.removeCallbacks(this);
    handler.post(this);
   }
@@ -1664,7 +1496,11 @@ public class Main extends Activity {
   };
 
   void startFlyToTop() {
-   if (!visible || !Settings.canDrawOverlays(this)) return;
+   if (!visible || !Settings.canDrawOverlays(this)) {
+    liveFlyOverlayActive = false;
+    finishFlyToStrip();
+    return;
+   }
    stopFly();
    updateStripSlotFromPrefs(this);
    float sw, sh, sx, sy, shFig, ex, ey, es;
@@ -1692,10 +1528,16 @@ public class Main extends Activity {
     wm.addView(flyOverlay, fp);
     flyOverlay.startFlight(sx, sy, shFig, ex, ey, es);
    } catch (RuntimeException ex2) {
-    flyOverlay.release();
+    FlyGlOverlay bad = flyOverlay;
     flyOverlay = null;
     liveFlyOverlayActive = false;
     liveFlyStripAlpha = 1f;
+    if (bad != null) {
+     try { bad.stopAndPause(); } catch (RuntimeException ignored) {}
+     try { bad.release(); } catch (RuntimeException ignored) {}
+     detach(bad);
+    }
+    finishFlyToStrip();
    }
   }
 
@@ -1903,7 +1745,12 @@ public class Main extends Activity {
     text = ""; pose = "idle"; lounging = true;
     updateWinLayout();
     if (stripRoot != null) stripRoot.setVisibility(View.VISIBLE);
-    if (stripGl != null) { stripGl.setLoungeMode(true); stripGl.setActive(true); }
+    if (stripGl != null) {
+     stripGl.setLoungeMode(true);
+     stripGl.syncState(activeCharacterId(Stage.this), "lounge", "", false, false, false, false);
+     stripGl.setActive(true);
+    }
+    if (stripBg != null) stripBg.invalidate();
     if (panel != null) panel.invalidate();
     wake();
     return START_STICKY;
@@ -1959,7 +1806,8 @@ public class Main extends Activity {
    pendingHint = ""; pendingHintAt = 0; chainNext = ""; chainAt = 0; softQuietUntil = 0; rapidUntil = 0; ringWowUsed = false;
    brightBase = -1; brightCand = -1; volBase = -1; volCand = -1; btBase = -1; btCand = -1;
    clearPendingApp();
-   handler.removeCallbacks(drawerCloseVerify); drawerClosePending = false;
+   handler.removeCallbacks(drawerCloseVerify); handler.removeCallbacks(appReturnSafety); drawerClosePending = false;
+   panelHiddenForApp = false;
    callerName = ""; callerAt = 0L; lastContact = ""; lastAppLabel = ""; lastThreatSize = ""; socialAt.clear(); typingAt.clear();
    liveKeyguard = keyguardMgr != null && keyguardMgr.isKeyguardLocked();
    syncBridge(); notifyWall();
@@ -1968,13 +1816,13 @@ public class Main extends Activity {
   void hide() {
    stopFly();
    kbdFlyDown = false; kbdFlyUp = false;
-   handler.removeCallbacks(drawerCloseVerify); drawerClosePending = false;
+   handler.removeCallbacks(drawerCloseVerify); handler.removeCallbacks(appReturnSafety); drawerClosePending = false;
    detachPeekHands();
    if (meter != null) { detach(meter); meter = null; }
    if (visible) {
     if (stripGl != null) stripGl.setActive(false);
     detach(stripRoot);
-    visible = false; lastWinH = 0; panelHiddenForHome = false;
+    visible = false; lastWinH = 0; panelHiddenForHome = false; panelHiddenForApp = false;
    }
   }
 
@@ -2030,7 +1878,7 @@ public class Main extends Activity {
   }
   String caption(String key) {
    if (key == null) key = "";
-   boolean hi = p.getBoolean("hinglish", false);
+   boolean hi = p.getBoolean("hinglish", true);
    String use = Rules.captionKey(key, hi, lines.optJSONArray(key + "#hi") != null);
    JSONArray list = lines.optJSONArray(use);
    if (list == null || list.length() == 0) { use = Rules.resolveKey(key, false, lines.optJSONArray("Other") != null); list = lines.optJSONArray(use); }
@@ -2229,6 +2077,17 @@ public class Main extends Activity {
    if (lastGuardCheckAt == 0L || t - lastGuardCheckAt >= 10000L) { lastGuardCheckAt = t; checkGuard(t); }
    if (t - startedAt >= 20000L && (lastStorageScanAt == 0L || t - lastStorageScanAt >= 300000L)) { lastStorageScanAt = t; scheduleStorageScan(); }
    processPendingApp(t);
+   // Doomscroll roast: > 90s continuous inside Video/Social while unlocked & not on Home
+   String curCat = current.isEmpty() ? "" : appCategory(current);
+   if (("Video".equals(curCat) || "Social".equals(curCat)) && !livePerchAppVisible && !liveLockActivityVisible && p.getBoolean("apps", true)) {
+    if (!current.equals(videoSocialPkg)) { videoSocialPkg = current; videoSocialStartAt = t; }
+    else if (t - videoSocialStartAt >= 90000L && t - lastDoomscrollAt >= 600000L && t >= priorityUntil && !ringing) {
+     lastDoomscrollAt = t; lounging = false;
+     show("sideeye", caption("Doomscroll"), 5200);
+    }
+   } else {
+    videoSocialPkg = ""; videoSocialStartAt = 0L;
+   }
    boolean onHomeNow = isOnHomeState() && !liveDrawerOpen;
    long interval = p.getInt("minutes", 30) * 60000L;
    boolean canLounge = p.getBoolean("seamless", true) && p.getBoolean("lounge", true) && p.getBoolean("body", true)
@@ -2343,7 +2202,12 @@ public class Main extends Activity {
    }
 
    protected void onDraw(Canvas c) {
-    if (panelHiddenForHome || panelHiddenForApp) return;
+    if (panelHiddenForHome) return;
+    if (panelHiddenForApp) {
+     // Perch 3.15: keep the sky mask refreshed (border shape / day-night palette) even while the app is open.
+     if (stripBg != null) stripBg.invalidate();
+     return;
+    }
     int w = getWidth(), winH = getHeight();
     int h = Math.min(winH, 200);
     long ms = System.currentTimeMillis();
@@ -2710,6 +2574,11 @@ public class Main extends Activity {
      lp.gravity = Gravity.TOP | (on ? Gravity.CENTER_HORIZONTAL : (onLeft ? Gravity.LEFT : Gravity.RIGHT));
      setLayoutParams(lp);
     }
+    if (on) {
+     // Perch 3.15: switch pose AND lounge camera atomically so she is never lying sideways in a standing pose!
+     boostUntilMs = SystemClock.uptimeMillis() + 450L;
+     syncState(activeCharacterId(Stage.this), "lounge", "", false, false, false, false);
+    }
    }
 
    void syncState(String charId, String rawPose, String msg, boolean mirrorX, boolean lipSyncOn,
@@ -2723,6 +2592,11 @@ public class Main extends Activity {
     scene.setStripMirrorX(mirrorX);
     scene.setLipSyncEnabled(lipSyncOn);
     String mapped = mapStripPose(rawPose);
+    if ("lounge".equals(mapped)) {
+     // Perch 3.15: lying idle owns the pose outright — cancel queued / active gestures and stale hold-pose.
+     autoGestureUntilMs = 0L;
+     nextAutoGestureMs = 0L;
+    }
 
     // Balanced natural 3D hand gestures: ~1 in 2 new captions or every ~12-16 s of active idle!
     boolean isCalmIdle = "idle".equals(mapped);
@@ -3153,7 +3027,10 @@ public class Main extends Activity {
     boolean wavingLand = !locked && returnLandedAtMs > 0L && (t - returnLandedAtMs) < 1100L;
     String poseUse;
     if (homeFlight.active && !homeFlight.toStrip) poseUse = "fly";
-    else if (wavingLand && !hasPinnedHomePose()) poseUse = "wave";
+    else if (wavingLand && !hasPinnedHomePose()) {
+     String up = PerchEntranceFx.unlockPoseId(prefs(HomeWall.this).getString("unlockGreetingPose", "Random"));
+     poseUse = up.isEmpty() ? "wave" : up;
+    }
     else poseUse = livePoseFor(HomeWall.this, livePlugged, false, false);
 
     String msg;

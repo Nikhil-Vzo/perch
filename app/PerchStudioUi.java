@@ -144,6 +144,7 @@ final class PerchStudioUi {
     private TextView[] studioSubTabs = new TextView[3];
     private final List<TileRef> studioTiles = new ArrayList<>();
     private final List<TextView> borderPills = new ArrayList<>();
+    private final List<TextView> langPills = new ArrayList<>();
     private final List<View> charCards = new ArrayList<>();
     private Button applyPoseBtn;
     private int greetIdx = 0;
@@ -1164,7 +1165,27 @@ final class PerchStudioUi {
         sc.addView(makeDarkToggle("threats", "Threat alerts (kill / storage)", true));
         sc.addView(makeDarkToggle("apps", "React to app switches", true));
         sc.addView(makeDarkToggle("sysEvents", "Hermes system event reactions", true));
-        sc.addView(makeDarkToggle("hinglish", "Hinglish captions", false));
+        TextView langLbl = txt("Caption language (same lively chatter in both!)", 12f, C_MUTED_LIGHT, false);
+        langLbl.setPadding(0, dp(4), 0, dp(5));
+        sc.addView(langLbl);
+        LinearLayout lBar = new LinearLayout(act);
+        lBar.setBackground(roundBg(0xFF1A1230, 14, 0xFF553F87, 1f));
+        lBar.setPadding(dp(3), dp(3), dp(3), dp(3));
+        langPills.clear();
+        for (String opt : new String[] { "Hinglish", "English" }) {
+            final boolean isHi = "Hinglish".equals(opt);
+            TextView lp = txt(opt, 12f, C_INK_LIGHT, true);
+            lp.setGravity(Gravity.CENTER);
+            lp.setOnClickListener(v -> {
+                p.edit().putBoolean("hinglish", isHi).apply();
+                refreshLangPills();
+                Toast.makeText(act, "Caption language: " + opt, Toast.LENGTH_SHORT).show();
+            });
+            langPills.add(lp);
+            lBar.addView(lp, new LinearLayout.LayoutParams(0, dp(32), 1f));
+        }
+        sc.addView(lBar, margined(-1, 38, 0, 0, 0, 0, 6));
+        refreshLangPills();
         sc.addView(makeDarkToggle("college", "Weekdays 7:30 AM college", true));
         sc.addView(makeDarkToggle("study", "Night study nudges (IST)", true));
         EditText planEdit = new EditText(act);
@@ -1186,7 +1207,7 @@ final class PerchStudioUi {
 
         LinearLayout ab = darkCard();
         ab.addView(txt("ABOUT PERCH", 11f, C_MUTED_LIGHT, true));
-        ab.addView(txt("Perch v3.14.0  ·  3D Companion Studio", 13.5f, C_INK_LIGHT, true));
+        ab.addView(txt("Perch v3.15.0  ·  3D Companion Studio", 13.5f, C_INK_LIGHT, true));
         ab.addView(txt("100% offline · Zero INTERNET permission · MIT License", 11.2f, C_MUTED_LIGHT, false));
         col.addView(ab, topGap(12));
 
@@ -1234,6 +1255,16 @@ final class PerchStudioUi {
             boolean sel = cur.equals(bp.getText().toString());
             bp.setBackground(sel ? gradBg(0xFF916DFF, 0, C_ACCENT_DARK, 11, GradientDrawable.Orientation.LEFT_RIGHT, 0, 0) : null);
             bp.setTextColor(sel ? 0xFFFFFFFF : C_MUTED_LIGHT);
+        }
+    }
+
+    private void refreshLangPills() {
+        boolean hi = p.getBoolean("hinglish", true);
+        for (TextView lp : langPills) {
+            boolean sel = (hi && "Hinglish".equals(lp.getText().toString()))
+                || (!hi && "English".equals(lp.getText().toString()));
+            lp.setBackground(sel ? gradBg(0xFF916DFF, 0, C_ACCENT_DARK, 11, GradientDrawable.Orientation.LEFT_RIGHT, 0, 0) : null);
+            lp.setTextColor(sel ? 0xFFFFFFFF : C_MUTED_LIGHT);
         }
     }
 
