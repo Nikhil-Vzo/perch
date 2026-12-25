@@ -24,12 +24,12 @@ final class PeekHandsView extends FrameLayout {
     static final int LIP_OVERLAP_PX = 48;
 
     private static final String[] TYPING_LINES = {
+        "Mai tumse fast typing kar sakti hoon!",
         "Mai bhi likhungi! Start!",
         "Let's see kiski typing fast hai!",
-        "Speed test chalu hai!",
         "Ohhh, itni fast typing?!",
         "Main peeche nahi rahungi!",
-        "Race mode ON — chalo!"
+        "Dekhte hain kaun jeetega!"
     };
     private int typingLineIdx = 0;
 

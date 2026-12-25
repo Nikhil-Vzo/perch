@@ -1126,13 +1126,15 @@ final class PerchGlRig {
                 }
                 kbdPeekLaughAmt = laughBack;
                 float bias = (pressL - pressR);
-                float typeCrouch = recentlyTyped ? 0.16f : 0f;
-                float bodyPitch = typeCrouch + peekBend * 0.16f - laughBack * 0.15f;
-                addRot(B_SPINE, bodyPitch * 0.6f, lookSide * 0.35f, -giggle * 0.025f);
-                addRot(B_CHEST, bodyPitch * 0.6f + giggle * 0.03f, lookSide * 0.35f, giggle * 0.025f);
+                // Keep spine/chest upright so shoulders & hands NEVER drop under the keyboard!
+                // Bend ONLY neck + head for peek -> look -> bend back & laugh!
+                float headBend = (recentlyTyped ? 0.08f : 0f) + peekBend * 0.18f - laughBack * 0.22f;
+                addRot(B_SPINE, 0f, lookSide * 0.22f, -giggle * 0.020f);
+                addRot(B_CHEST, giggle * 0.025f, lookSide * 0.22f, giggle * 0.020f);
+                addRot(B_NECK, headBend * 0.45f, lookSide * 0.35f, 0f);
                 addRot(B_HEAD,
-                    0.04f + typeCrouch * 0.4f + peekBend * 0.08f - laughBack * 0.14f + (pressL + pressR) * 0.03f,
-                    bias * 0.12f + lookSide + sway * 0.03f,
+                    0.04f + headBend * 0.75f + (pressL + pressR) * 0.03f,
+                    bias * 0.12f + lookSide * 0.75f + sway * 0.03f,
                     -bias * 0.05f + peekBend * 0.09f - laughBack * 0.06f);
                 if (recentlyTyped) {
                     setMorphTarget(M_HAPPY, 0.68f);
@@ -1152,8 +1154,8 @@ final class PerchGlRig {
                     setMorphTarget(M_AA, 0f);
                 }
                 // Clank hands down ONLY when typing really happens (otherwise calm resting hands!).
-                addPreRot(B_L_UPPER_ARM, 0f, 0f, -pressL * 0.16f - (recentlyTyped ? 0.04f : 0f));
-                addPreRot(B_R_UPPER_ARM, 0f, 0f, pressR * 0.16f + (recentlyTyped ? 0.04f : 0f));
+                addPreRot(B_L_UPPER_ARM, 0f, 0f, -pressL * 0.16f);
+                addPreRot(B_R_UPPER_ARM, 0f, 0f, pressR * 0.16f);
                 addPreRot(B_L_HAND, 0f, 0f, -pressL * 0.28f);
                 addPreRot(B_R_HAND, 0f, 0f, pressR * 0.28f);
                 float sL = -1f, sR = 1f;

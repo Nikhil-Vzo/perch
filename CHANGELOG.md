@@ -1,5 +1,10 @@
 # Changelog
 
+## v3.9.9 (2026-12-25) — Locked Hands During Peek-Laugh, Instant `PerchA11y` Keystrokes & New Race Lines
+- **Locked keyboard hands (`PerchGlRig.java`):** Kept `B_SPINE` and `B_CHEST` pitch at `0` during idle peek/laugh so shoulders and hands never dip beneath Gboard — only `B_NECK` + `B_HEAD` bend forward to peek and back to laugh.
+- **Instant real-typing trigger (`res/xml/perch_a11y.xml`):** Reduced `notificationTimeout` from `200 ms` to `20 ms` so real keystrokes (`TYPE_VIEW_TEXT_CHANGED`) drive alternating hand clanks immediately.
+- **Updated typing-race dialogue (`PeekHandsView.java`, `assets/reactions.json`):** Replaced `"Race mode ON — chalo!"` with `"Mai tumse fast typing kar sakti hoon!"` and `"Dekhte hain kaun jeetega!"`.
+
 ## v3.9.8 (2026-12-25) — Hands Above Gboard Suggestion Bar, Real-Typing Crouch & Playful Race Lines
 - **Extended `LIP_OVERLAP_PX` to `48 px` (`PeekHandsView.java`):** All 10 solid 3D fingers now reach cleanly onto Gboard's suggestion/toolbar bar (`PerchPaws` verified above `InputMethod` in WindowManager z-order), with compact fingertip contact shadows strictly inside `y >= rimY` and cached `lastKbLpY` eliminating redundant `updateViewLayout()` calls.
 - **Typing-only crouch + fun race dialogue (`PerchGlRig.java`, `PeekHandsView.java`, `assets/reactions.json`):** Removed `"Kya likh rahe ho? Dikhao!"`, `"Java likh rahe ho? Badhiya!"`, and `"Ek DSA problem aur?"`. Added playful Hinglish typing-race lines (`"Mai bhi likhungi! Start!"`, `"Let's see kiski typing fast hai!"`, `"Speed test chalu hai!"`, `"Race mode ON — chalo!"`) triggered on real `PerchA11y` keystrokes alongside an active typing crouch and crisp hand clanks.
