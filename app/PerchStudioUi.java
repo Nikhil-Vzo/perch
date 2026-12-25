@@ -1015,7 +1015,7 @@ final class PerchStudioUi {
         cc.addView(txt("CHARACTER CUSTOMIZATION", 11f, C_MUTED_LIGHT, true));
         LinearLayout charRow = new LinearLayout(act);
         charRow.setPadding(0, dp(8), 0, dp(8));
-        charRow.addView(makeCharCard(thumbAvaBmp, "AvatarSample A", "Cardigan", Main.CHARACTERS[1]),
+        charRow.addView(makeCharCard(thumbAvaBmp, "Avatar A", "Cardigan", Main.CHARACTERS[1]),
             margined(0, 80, 1f, 0, 0, 8, 0));
         charRow.addView(makeCharCard(thumbDefBmp, "Default", "Cream Tee", Main.CHARACTERS[0]),
             margined(0, 80, 1f, 0, 0, 0, 0));
@@ -1139,7 +1139,7 @@ final class PerchStudioUi {
 
         LinearLayout ab = darkCard();
         ab.addView(txt("ABOUT PERCH", 11f, C_MUTED_LIGHT, true));
-        ab.addView(txt("Perch v3.12.0  ·  3D Companion Studio", 13.5f, C_INK_LIGHT, true));
+        ab.addView(txt("Perch v3.12.1  ·  3D Companion Studio", 13.5f, C_INK_LIGHT, true));
         ab.addView(txt("100% offline · Zero INTERNET permission · MIT License", 11.2f, C_MUTED_LIGHT, false));
         col.addView(ab, topGap(12));
 

@@ -2342,9 +2342,17 @@ public class Main extends Activity {
      float tw1 = 0.45f + 0.55f * (float) Math.abs(Math.sin(tSec * 1.4f));
      if (nap) {
       ink.setTypeface(Typeface.DEFAULT_BOLD); ink.setTextAlign(Paint.Align.CENTER);
-      ink.setColor(dark ? 0xffdfd4f7 : 0xff7b63a3);
-      ink.setTextSize(19f); c.drawText("z", dX - 8f, 66f + dBob, ink);
-      ink.setTextSize(25f); c.drawText("Z", dX + 10f, 44f - dBob * 0.6f, ink);
+      int zCol = dark ? 0xdfd4f7 : 0x7b63a3;
+      for (int zi = 0; zi < 3; zi++) {
+       float ph = (tSec * 0.38f + zi * 0.333f) % 1.0f;
+       int alpha = (int) (Math.sin(ph * 3.14159265f) * 215f);
+       if (alpha < 8) continue;
+       float zx = dX - 10f + zi * 12f + (float) Math.sin(tSec * 1.4f + zi * 2.1f) * 5f + ph * 10f;
+       float zy = 76f - ph * 56f;
+       ink.setColor((alpha << 24) | zCol);
+       ink.setTextSize(15f + ph * 12f);
+       c.drawText(zi == 1 ? "Z" : "z", zx, zy, ink);
+      }
      } else if (pose.equals("think") || pose.equals("confused") || pose.equals("peek") || pose.equals("sideeye") || pose.equals("squint")) {
       c.save();
       c.translate(dX, 50f + dBob);

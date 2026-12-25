@@ -1037,18 +1037,50 @@ final class PerchGlRig {
             setB(B_L_UPPER_LEG, -0.26f, 0.05f, 0.08f); setB(B_L_LOWER_LEG, 0.62f, 0f, 0f);
             setB(B_R_UPPER_LEG, 0.14f, -0.04f, -0.05f); setB(B_R_LOWER_LEG, 0.22f, 0f, 0f);
             setHandOpen(true); setHandOpen(false);
-        } else if (p.equals("nap") || p.equals("doze") || p.equals("yawn")) {
+        } else if (p.equals("nap") || p.equals("doze")) {
+            // Realistic folded-arm cheek-pillow sleep pose (FK-verified on both Perch & AvatarSample A!)
+            useQuatBodyPose = true;
             setMorphTarget(M_BLINK, 1f);
-            if (p.equals("yawn")) setMorphTarget(M_OH, 0.80f);
-            targetHipsTy = -0.015f;
-            setB(B_SPINE, 0.10f, 0.14f, 0.06f); setB(B_CHEST, 0.08f, 0.06f, 0.04f);
-            setB(B_HEAD, 0.18f, 0.08f, 0.16f);
-            setB(B_L_UPPER_ARM, -0.28f, 0.16f, -1.05f); setB(B_L_LOWER_ARM, -0.78f, 0.10f, -0.18f);
-            setB(B_R_UPPER_ARM, -0.28f, -0.16f, 1.05f); setB(B_R_LOWER_ARM, -0.78f, -0.10f, 0.18f);
-            setHandCurl(true, 0.35f, 0.45f, 0.55f, 0.65f, 0.72f);
-            setHandCurl(false, 0.35f, 0.45f, 0.55f, 0.65f, 0.72f);
-            setB(B_L_UPPER_LEG, -0.18f, 0f, 0.04f); setB(B_L_LOWER_LEG, 0.36f, 0f, 0f);
-            setB(B_R_UPPER_LEG, -0.14f, 0f, -0.04f); setB(B_R_LOWER_LEG, 0.28f, 0f, 0f);
+            setMorphTarget(M_RELAXED, 0.28f);
+            setMorphTarget(M_HAPPY, 0.14f);
+            targetHipsTy = -0.025f;
+            setBQ(B_HIPS, 0.020f, -0.045f, -0.015f, 0.9987f);
+            // Gentle forward slump (~14 deg) + sideways head tilt so sleeping face, closed eyes & cheek pillow stay visible!
+            setBQ(B_SPINE, 0.050f, 0.020f, 0.012f, 0.9985f);
+            setBQ(B_CHEST, 0.042f, 0.020f, -0.010f, 0.9989f);
+            setBQ(B_UPPER_CHEST, 0.032f, 0.015f, -0.015f, 0.9993f);
+            setBQ(B_NECK, 0.000f, -0.020f, -0.045f, 0.9988f);
+            setBQ(B_HEAD, -0.065f, 0.140f, -0.220f, 0.9631f);
+            setBQ(B_L_SHOULDER, 0.01623f, -0.04958f, -0.02571f, 0.99831f);
+            setBQ(B_L_UPPER_ARM, -0.20589f, -0.68532f, 0.21199f, 0.66559f);
+            setBQ(B_L_LOWER_ARM, 0.01334f, -0.66674f, -0.01490f, 0.74503f);
+            setBQ(B_L_HAND, -0.00040f, -0.01999f, 0.01999f, 0.99960f);
+            setBQ(B_R_SHOULDER, 0.01623f, 0.04958f, 0.02571f, 0.99831f);
+            setBQ(B_R_UPPER_ARM, -0.28634f, 0.58981f, -0.26237f, 0.70803f);
+            setBQ(B_R_LOWER_ARM, 0.01672f, 0.83586f, 0.01097f, 0.54858f);
+            setBQ(B_R_HAND, -0.00040f, 0.01999f, -0.01999f, 0.99960f);
+            setBQ(B_L_UPPER_LEG, -0.06941f, 0.02633f, 0.01820f, 0.99707f);
+            setBQ(B_L_LOWER_LEG, 0.11971f, 0.00060f, -0.00496f, 0.99280f);
+            setBQ(B_L_FOOT, -0.04997f, -0.00075f, -0.01498f, 0.99864f);
+            setBQ(B_R_UPPER_LEG, -0.04956f, -0.02097f, -0.01897f, 0.99837f);
+            setBQ(B_R_LOWER_LEG, 0.08988f, -0.00045f, 0.00498f, 0.99594f);
+            setBQ(B_R_FOOT, -0.03998f, 0.00060f, 0.01499f, 0.99909f);
+            setHandCurl(true, 0.24f, 0.30f, 0.36f, 0.44f, 0.50f);
+            setHandCurl(false, 0.22f, 0.28f, 0.34f, 0.42f, 0.48f);
+        } else if (p.equals("yawn")) {
+            setMorphTarget(M_BLINK, 1f);
+            setMorphTarget(M_OH, 0.72f);
+            setMorphTarget(M_AA, 0.22f);
+            targetHipsTy = -0.010f;
+            setB(B_SPINE, -0.04f, 0.04f, 0.02f); setB(B_CHEST, -0.06f, 0.02f, 0.02f);
+            setB(B_HEAD, -0.14f, 0.06f, 0.08f);
+            setB(B_L_SHOULDER, 0f, 0f, 0.06f); setB(B_R_SHOULDER, 0f, 0f, -0.06f);
+            setB(B_L_UPPER_ARM, 0.06f, 0.04f, -1.16f); setB(B_L_LOWER_ARM, -0.18f, -0.08f, -0.04f);
+            setB(B_R_UPPER_ARM, -0.45f, -0.12f, 0.72f); setB(B_R_LOWER_ARM, -0.68f, -0.22f, -1.48f);
+            setHandCurl(true, 0.28f, 0.32f, 0.40f, 0.48f, 0.54f);
+            setHandOpen(false);
+            setB(B_L_UPPER_LEG, -0.08f, 0f, 0.03f); setB(B_L_LOWER_LEG, 0.14f, 0f, 0f);
+            setB(B_R_UPPER_LEG, -0.06f, 0f, -0.03f); setB(B_R_LOWER_LEG, 0.12f, 0f, 0f);
         } else if (p.equals("blink")) {
             setMorphTarget(M_BLINK, 1f);
         } else if (p.equals("lookdown")) {
@@ -1176,7 +1208,7 @@ final class PerchGlRig {
         float tapJump = (float) Math.sin(tapBounce * 3.14159265f) * 0.035f;
 
         boolean isKbdPeek = curPose.equals("kbd_peek");
-        float mocapSwayScale = usingClip ? 0.0f : 1.0f;
+        float mocapSwayScale = (usingClip || sleepy) ? 0.0f : 1.0f;
         float hTx = hipsTx + sway * (isKbdPeek ? 0.0028f : 0.011f) * energy * mocapSwayScale;
         float hTy = hipsTy + breath * (isKbdPeek ? 0.0018f : 0.0042f) * energy * mocapSwayScale + tapJump - landDip * (isKbdPeek ? 0.022f : 0.045f);
         float hTz = hipsTz + breathSlow * (isKbdPeek ? 0.0015f : 0.003f) * energy * mocapSwayScale;
@@ -1193,6 +1225,32 @@ final class PerchGlRig {
             addRot(B_HEAD, gazeY * 0.09f * gazeStrength - tapBounce * 0.04f,
                 gazeX * 0.14f * gazeStrength, -gazeX * 0.03f * gazeStrength);
             addRot(B_SPINE, -tapBounce * 0.03f, 0f, 0f);
+        } else if (sleepy) {
+            // Realistic 4.8s asymmetric human sleep breath (1.63s inhale -> 2.40s exhale -> 0.77s pause)!
+            float cyc = (time % 4.8f) / 4.8f;
+            float sb;
+            if (cyc < 0.34f) {
+                float u = cyc / 0.34f;
+                sb = 0.5f - 0.5f * (float) Math.cos(u * 3.14159265f);
+            } else if (cyc < 0.84f) {
+                float u = (cyc - 0.34f) / 0.50f;
+                sb = 0.5f + 0.5f * (float) Math.cos(u * 3.14159265f);
+            } else {
+                sb = 0f;
+            }
+            float nestle = (float) Math.sin(time * 0.58f + 0.6f) * 0.024f;
+            float deepDrop = (float) Math.sin(time * 0.29f) * 0.014f;
+            hTy += sb * 0.0045f - tapBounce * 0.012f;
+            addRot(B_HIPS, sb * 0.005f, 0f, nestle * 0.25f);
+            addRot(B_SPINE, -sb * 0.024f + deepDrop * 0.4f, nestle * 0.20f, 0f);
+            addRot(B_CHEST, -sb * 0.036f, nestle * 0.22f, nestle * 0.18f);
+            addRot(B_UPPER_CHEST, -sb * 0.028f, 0f, 0f);
+            addRot(B_NECK, -sb * 0.012f + deepDrop * 0.35f, nestle * 0.30f, nestle * 0.25f);
+            addRot(B_HEAD, -sb * 0.016f + deepDrop * 0.45f, nestle * 0.55f, nestle * 0.70f);
+            setMorphTarget(M_BLINK, 1f);
+            setMorphTarget(M_RELAXED, 0.28f + sb * 0.08f);
+            setMorphTarget(M_HAPPY, 0.14f);
+            setMorphTarget(M_OH, Math.max(0f, (sb - 0.48f) * 0.20f));
         } else {
         addRot(B_HIPS, breathSlow * 0.012f * energy + landDip * 0.05f, sway2 * 0.045f * energy, sway * 0.022f * energy);
         addRot(B_SPINE, breath * 0.018f * energy - tapBounce * 0.06f + landDip * 0.07f, -sway2 * 0.025f * energy, -sway * 0.018f * energy);
