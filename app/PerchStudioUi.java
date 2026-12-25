@@ -384,7 +384,7 @@ final class PerchStudioUi {
             lp.height = Math.max(dp(260), availH - dp(204));
             lp.topMargin = dp(38);
             lp.leftMargin = 0; lp.rightMargin = 0;
-            glScene.setTransform(0.42f, 0.96f, 0.90f, 0f, 1f);
+            glScene.setTransform(0.42f, 0.84f, 0.82f, 0f, 1f);
             glScene.setRotation(0.08f, 0f);
             glScene.setPose(poseIdForLabel(HERO_POSES[heroPoseIdx]));
             glSlot.setVisibility(View.VISIBLE);
@@ -1859,8 +1859,8 @@ final class PerchStudioUi {
                 float sSmooth = settle * settle * (3f - 2f * settle);
                 float aH = Math.max(dp(440), entranceAvailH);
                 float slotH = Math.max(dp(260), aH - dp(204));
-                float endBottomY = (dp(38) + 0.96f * slotH) / aH;
-                float endHeightScale = (0.90f * slotH) / aH;
+                float endBottomY = (dp(38) + 0.84f * slotH) / aH;
+                float endHeightScale = (0.82f * slotH) / aH;
 
                 float startX = 0.46f, startBy = 0.58f, startHs = 0.54f, startYaw = (float) (Math.PI * 3.0), bank = 0f;
                 if (entranceKind == PerchEntranceFx.KIND_CORKSCREW_STAR) { // Corkscrew Star Dive from upper-right
