@@ -44,14 +44,14 @@ const P3D_PARENTS = [
 
 // Clip catalog: output name, source file, options
 const CLIPS = [
-  { name: 'rumba',      file: 'rumbaDancing.vrma',   inPlaceX: false, inPlaceZ: true,  scaleXZ: 0.72, mirrorLoop: false },
-  { name: 'hiphop',     file: 'hipHopDancing.vrma',  inPlaceX: false, inPlaceZ: true,  scaleXZ: 0.75, mirrorLoop: false },
-  { name: 'walk',       file: 'catwalkWalking.vrma', inPlaceX: true,  inPlaceZ: true,  scaleXZ: 0.50, stripLinearZ: true },
-  { name: 'wave',       file: 'waving.vrma',         inPlaceX: true,  inPlaceZ: true,  scaleXZ: 0.50, mirrorLoop: false },
-  { name: 'happy_idle', file: 'happyIdle.vrma',      inPlaceX: true,  inPlaceZ: true,  scaleXZ: 0.65, mirrorLoop: false },
-  { name: 'thinking',   file: 'mit_Thinking.vrma',   inPlaceX: true,  inPlaceZ: true,  scaleXZ: 0.60, mirrorLoop: false },
-  { name: 'clap',       file: 'mit_Clapping.vrma',   inPlaceX: true,  inPlaceZ: true,  scaleXZ: 0.60, mirrorLoop: false },
-  { name: 'relax',      file: 'mit_Relax.vrma',      inPlaceX: true,  inPlaceZ: true,  scaleXZ: 0.60, mirrorLoop: false },
+  { name: 'rumba',      file: 'rumbaDancing.vrma',   inPlaceX: false, inPlaceZ: true,  scaleXZ: 0.72, wristKeep: 0.30, maxWristDeg: 22 },
+  { name: 'hiphop',     file: 'hipHopDancing.vrma',  inPlaceX: false, inPlaceZ: true,  scaleXZ: 0.75, wristKeep: 0.30, maxWristDeg: 22, armOutPad: 0.09 },
+  { name: 'walk',       file: 'catwalkWalking.vrma', inPlaceX: true,  inPlaceZ: true,  scaleXZ: 0.45, stripLinearZ: true, wristKeep: 0.0, maxWristDeg: 0, hipCrossLimit: 0.025 },
+  { name: 'wave',       file: 'waving.vrma',         inPlaceX: true,  inPlaceZ: true,  scaleXZ: 0.50, wristKeep: 0.35, maxWristDeg: 24 },
+  { name: 'happy_idle', file: 'happyIdle.vrma',      inPlaceX: true,  inPlaceZ: true,  scaleXZ: 0.65, wristKeep: 0.35, maxWristDeg: 22 },
+  { name: 'thinking',   file: 'mit_Thinking.vrma',   inPlaceX: true,  inPlaceZ: true,  scaleXZ: 0.60, wristKeep: 0.55, maxWristDeg: 28 },
+  { name: 'clap',       file: 'mit_Clapping.vrma',   inPlaceX: true,  inPlaceZ: true,  scaleXZ: 0.60, wristKeep: 0.55, maxWristDeg: 28 },
+  { name: 'relax',      file: 'mit_Relax.vrma',      inPlaceX: true,  inPlaceZ: true,  scaleXZ: 0.60, wristKeep: 0.55, maxWristDeg: 28 },
 ]
 
 // ---------- Quaternion / Vector helpers ----------
@@ -295,6 +295,43 @@ function bakeClip(spec) {
       const qParentRest = parentOf[ni] >= 0 ? restWorldQ[parentOf[ni]] : [0, 0, 0, 1]
       const qRestInv = qConj(restWorldQ[ni])
       let qVrm = qNorm(qMul(qMul(qParentRest, qLocal), qRestInv))
+      // Straighten / cap wrist bend (leftHand=9, rightHand=13) so Mixamo rest offsets NEVER twist wrists!
+      if (bi === 9 || bi === 13) {
+        const keep = spec.wristKeep !== undefined ? spec.wristKeep : 0.35
+        const maxDeg = spec.maxWristDeg !== undefined ? spec.maxWristDeg : 24
+        if (keep <= 0 || maxDeg <= 0) {
+          qVrm = [0, 0, 0, 1]
+        } else {
+          // Ensure shortest hemisphere relative to identity
+          if (qVrm[3] < 0) qVrm = [-qVrm[0], -qVrm[1], -qVrm[2], -qVrm[3]]
+          qVrm = qSlerp([0, 0, 0, 1], qVrm, keep)
+          const ang = 2 * Math.acos(Math.min(1, Math.abs(qVrm[3])))
+          const maxRad = (maxDeg * Math.PI) / 180
+          if (ang > maxRad) {
+            qVrm = qSlerp([0, 0, 0, 1], qVrm, maxRad / ang)
+          }
+        }
+      }
+      // Subtle outward upper-arm clearance for puffy cardigans (e.g. AvatarSample A in hiphop)
+      if (spec.armOutPad && (bi === 7 || bi === 11)) {
+        const pad = (bi === 7 ? 1 : -1) * spec.armOutPad
+        const hp = pad * 0.5
+        const qPad = [0, 0, Math.sin(hp), Math.cos(hp)]
+        qVrm = qNorm(qMul(qPad, qVrm))
+      }
+      // Reduce inward runway leg-crossover on walk so knees track naturally forward under shorts/skirt!
+      if (spec.hipCrossLimit && (bi === 14 || bi === 18)) {
+        if (qVrm[3] < 0) qVrm = [-qVrm[0], -qVrm[1], -qVrm[2], -qVrm[3]]
+        // Check where thigh points in hip-local X (+X = left outward, -X = right outward)
+        const dir = rotVec(qVrm, [0, -1, 0])
+        const lim = spec.hipCrossLimit
+        const inward = bi === 14 ? (dir[0] < -lim ? -lim - dir[0] : 0) : (dir[0] > lim ? dir[0] - lim : 0)
+        if (inward > 0) {
+          const corr = (bi === 14 ? 1 : -1) * Math.asin(Math.min(0.6, inward * 1.15))
+          const hc = corr * 0.5
+          qVrm = qNorm(qMul([0, 0, Math.sin(hc), Math.cos(hc)], qVrm))
+        }
+      }
       // Ensure hemisphere continuity across frames for glitch-free NLERP on device
       if (prevQuats && qDot(prevQuats[bi], qVrm) < 0) {
         qVrm = [-qVrm[0], -qVrm[1], -qVrm[2], -qVrm[3]]

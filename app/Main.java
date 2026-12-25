@@ -518,7 +518,8 @@ public class Main extends Activity {
   toggle("lockInteractive", "Interactive 3D lockscreen (drag to spin)", true);
   toggle("lockBubble", "Greeting bubble on lockscreen", true);
   toggle("homeTopBand", "Ambient top band on Home (fills notch area)", true);
-  label("Pose & Animation Studio (3.10.0)", 20);
+  picker("borderStyle", "Border shape (top bar & Home veil)", new String[] { "Curved S-Wave", "Straight" }, "Curved S-Wave");
+  label("Pose & Animation Studio (3.10.1)", 20);
   picker("character", "3D Character", CHARACTERS, CHARACTERS[0]);
   picker("homePose", "Home & Lock position / dance", HOME_POSES, "Auto");
   picker("animCharging", "Animation while charging", EVENT_POSES, "Happy");
@@ -2453,7 +2454,7 @@ public class Main extends Activity {
    Bitmap cachedStaticBmp;
    int cachedW = -1, cachedWinH = -1, cachedH = -1, cachedL = 0, cachedM = 0, cachedR = 0;
    float cachedGlowX = -1f;
-   boolean cachedDark = false, cachedCleanRail = false;
+   boolean cachedDark = false, cachedCleanRail = false, cachedSWave = true;
    final long epoch = SystemClock.uptimeMillis();
 
    StripBgView() { super(Stage.this); }
@@ -2465,8 +2466,8 @@ public class Main extends Activity {
    }
 
    private void rebuildStaticCache(int w, int winH, int h, int skyLeft, int skyMid, int skyRight,
-                                   float anchorX, int railColor, boolean dark, boolean cleanRail) {
-    if (cachedStaticBmp == null || cachedStaticBmp.isRecycled() || cachedStaticBmp.getWidth() != w || cachedStaticBmp.getHeight() != winH) {
+                                   float anchorX, int railColor, boolean dark, boolean cleanRail, boolean sWave) {
+    if (cachedStaticBmp == null || cachedStaticBmp.isRecycled() || cachedW != w || cachedWinH != winH) {
      if (cachedStaticBmp != null && !cachedStaticBmp.isRecycled()) cachedStaticBmp.recycle();
      cachedStaticBmp = Bitmap.createBitmap(w, winH, Bitmap.Config.ARGB_8888);
     } else {
@@ -2474,15 +2475,16 @@ public class Main extends Activity {
     }
     Canvas sc = new Canvas(cachedStaticBmp);
     Paint sp = new Paint(Paint.ANTI_ALIAS_FLAG);
-    // Pronounced asymmetric S-wave: dips visibly under Perch, sweeps smoothly up across the bar
+    // Curved S-wave or clean straight border
     boolean onLeft = anchorX < w * 0.5f;
-    float y0 = onLeft ? (h + 2f) : (h - 14f);
-    float y1 = onLeft ? (h + 18f) : (h - 22f);
-    float y2 = onLeft ? (h - 24f) : (h + 18f);
-    float y3 = onLeft ? (h - 10f) : (h + 2f);
+    float y0 = sWave ? (onLeft ? (h + 2f) : (h - 14f)) : h;
+    float y1 = sWave ? (onLeft ? (h + 18f) : (h - 22f)) : h;
+    float y2 = sWave ? (onLeft ? (h - 24f) : (h + 18f)) : h;
+    float y3 = sWave ? (onLeft ? (h - 10f) : (h + 2f)) : h;
     Path wave = new Path();
     wave.moveTo(0f, y0);
-    wave.cubicTo(w * 0.28f, y1, w * 0.62f, y2, w, y3);
+    if (sWave) wave.cubicTo(w * 0.28f, y1, w * 0.62f, y2, w, y3);
+    else wave.lineTo(w, y3);
     Path fillPath = new Path(wave);
     fillPath.lineTo(w, 0f);
     fillPath.lineTo(0f, 0f);
@@ -2493,7 +2495,8 @@ public class Main extends Activity {
      float bDepth = 50f;
      Path bleed = new Path(wave);
      bleed.lineTo(w, Math.min(winH, y3 + bDepth));
-     bleed.cubicTo(w * 0.62f, Math.min(winH, y2 + bDepth), w * 0.28f, Math.min(winH, y1 + bDepth), 0f, Math.min(winH, y0 + bDepth));
+     if (sWave) bleed.cubicTo(w * 0.62f, Math.min(winH, y2 + bDepth), w * 0.28f, Math.min(winH, y1 + bDepth), 0f, Math.min(winH, y0 + bDepth));
+     else bleed.lineTo(0f, Math.min(winH, y0 + bDepth));
      bleed.close();
      int bleedTop = dark ? (0x88000000 | (skyMid & 0x00ffffff)) : (0x78000000 | (skyLeft & 0x00ffffff));
      int bleedMid = dark ? (0x38000000 | (skyRight & 0x00ffffff)) : (0x32000000 | (skyMid & 0x00ffffff));
@@ -2520,7 +2523,7 @@ public class Main extends Activity {
     sc.drawPath(wave, sp);
     cachedW = w; cachedWinH = winH; cachedH = h;
     cachedL = skyLeft; cachedM = skyMid; cachedR = skyRight;
-    cachedGlowX = anchorX; cachedDark = dark; cachedCleanRail = cleanRail;
+    cachedGlowX = anchorX; cachedDark = dark; cachedCleanRail = cleanRail; cachedSWave = sWave;
    }
 
    @Override protected void onDraw(Canvas c) {
@@ -2544,10 +2547,11 @@ public class Main extends Activity {
     slot.compute(w, h, p.getInt("size", 98), p.getInt("x", 4), p.getInt("y", 100));
     float anchorX = slot.cx <= w * 0.5f ? 132f : (w - 132f);
 
+    boolean sWave = !"Straight".equals(p.getString("borderStyle", "Curved S-Wave"));
     if (cachedStaticBmp == null || cachedStaticBmp.isRecycled() || cachedW != w || cachedWinH != winH || cachedH != h
       || cachedL != skyLeft || cachedM != skyMid || cachedR != skyRight || cachedGlowX != anchorX
-      || cachedDark != dark || cachedCleanRail != cleanRail) {
-     rebuildStaticCache(w, winH, h, skyLeft, skyMid, skyRight, anchorX, railColor, dark, cleanRail);
+      || cachedDark != dark || cachedCleanRail != cleanRail || cachedSWave != sWave) {
+     rebuildStaticCache(w, winH, h, skyLeft, skyMid, skyRight, anchorX, railColor, dark, cleanRail, sWave);
     }
     c.drawBitmap(cachedStaticBmp, 0f, 0f, null);
 
@@ -3059,6 +3063,7 @@ public class Main extends Activity {
      scene.setCharacter(activeCharacterId(HomeWall.this));
      scene.setEnvironment(pal[0], pal[1], pal[2], isNight, livePlugged, locked, dim);
      scene.setTopScrim(topBandOn ? 0.30f : 0f);
+     scene.setBorderWave(!"Straight".equals(prefs(HomeWall.this).getString("borderStyle", "Curved S-Wave")));
      scene.setMinBubbleTopPx(topBandOn ? 276f : 336f);
      scene.setLipSyncEnabled(prefs(HomeWall.this).getBoolean("lipSync", true));
      scene.setEnergy(energyMult(prefs(HomeWall.this).getString("animEnergy", "Lively")));

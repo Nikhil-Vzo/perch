@@ -610,23 +610,24 @@ final class PerchGlRig {
         if (mIdx >= 0 && mIdx < tgtMorph.length) tgtMorph[mIdx] = clamp(w, 0f, 1f);
     }
 
-    /** Exact OWNverse Double_Peace.json quaternions converted to VRM 1.0 (negXZ), refined for grounded cute stance. */
+    /** Anatomically verified Double Peace: palms forward (+Z), upright V-signs, straight wrists (10°!). */
     private void applyDoublePeaceExact() {
         useQuatBodyPose = true;
-        setBQ(B_HIPS, 0.055f, -0.00063f, 0.00965f, 0.99844f);
+        setBQ(B_HIPS, 0.045f, -0.00063f, 0.00965f, 0.99894f);
         setBQ(B_SPINE, -0.00400f, 0.00000f, 0.00000f, 0.99999f);
         setBQ(B_CHEST, -0.01331f, 0.00000f, 0.00000f, 0.99991f);
-        setBQ(B_UPPER_CHEST, -0.055f, 0.00000f, 0.00000f, 0.99849f);
-        setBQ(B_NECK, -0.025f, 0.00000f, 0.00000f, 0.99969f);
-        setBQ(B_HEAD, -0.055f, 0.00000f, 0.00000f, 0.99849f);
-        setBQ(B_L_SHOULDER, -0.14163f, 0.09046f, 0.08532f, 0.98208f);
-        setBQ(B_L_UPPER_ARM, 0.05425f, -0.00657f, -0.20149f, 0.97797f);
-        setBQ(B_L_LOWER_ARM, -0.15014f, -0.88167f, 0.17114f, 0.41332f);
-        setBQ(B_L_HAND, 0.48262f, -0.23455f, 0.33804f, 0.77317f);
-        setBQ(B_R_SHOULDER, -0.13195f, -0.06703f, -0.09699f, 0.98422f);
-        setBQ(B_R_UPPER_ARM, 0.00289f, 0.02092f, 0.19893f, 0.97979f);
-        setBQ(B_R_LOWER_ARM, -0.09804f, 0.85764f, -0.24170f, 0.44320f);
-        setBQ(B_R_HAND, 0.36490f, 0.22209f, -0.34572f, 0.83547f);
+        setBQ(B_UPPER_CHEST, -0.045f, 0.00000f, 0.00000f, 0.99899f);
+        setBQ(B_NECK, -0.020f, 0.00000f, 0.00000f, 0.99980f);
+        setBQ(B_HEAD, -0.045f, 0.00000f, 0.00000f, 0.99899f);
+        // Clean shoulder roll + forearm supination carries the palm-forward flip -> H_twist=3°, H_ang=10°!
+        setBQ(B_L_SHOULDER, -0.04000f, 0.04000f, 0.06000f, 0.99659f);
+        setBQ(B_L_UPPER_ARM, -0.43422f, 0.03724f, -0.36522f, 0.82261f);
+        setBQ(B_L_LOWER_ARM, 0.14105f, -0.88353f, 0.28065f, 0.34744f);
+        setBQ(B_L_HAND, -0.02402f, 0.07701f, 0.02854f, 0.99633f);
+        setBQ(B_R_SHOULDER, -0.04000f, -0.04000f, -0.06000f, 0.99659f);
+        setBQ(B_R_UPPER_ARM, -0.43422f, -0.03724f, 0.36522f, 0.82261f);
+        setBQ(B_R_LOWER_ARM, 0.14105f, 0.88353f, -0.28065f, 0.34744f);
+        setBQ(B_R_HAND, -0.02402f, -0.07701f, -0.02854f, 0.99633f);
         // Cute grounded shoulder-width stance (prevents awkward extreme leg splay & shorts stress!)
         setBQ(B_L_UPPER_LEG, -0.045f, 0.025f, 0.058f, 0.99700f);
         setBQ(B_L_LOWER_LEG, 0.035f, 0f, -0.015f, 0.99927f);
@@ -901,36 +902,68 @@ final class PerchGlRig {
             setB(B_R_HAND, 0.04f, -0.06f, 0.04f);
             setHandNaturalRelaxed(true); setHandNaturalRelaxed(false);
         } else if (p.equals("typing")) {
+            // Anatomically verified typing: palms DOWN (-Y), fingers FORWARD (+Z), thumbs INWARD, H_twist=1°!
+            useQuatBodyPose = true;
             setMorphTarget(M_HAPPY, 0.32f);
             setMorphTarget(M_RELAXED, 0.25f);
-            setB(B_SPINE, 0.08f, 0f, 0f);
-            setB(B_CHEST, 0.06f, 0f, 0f);
-            setB(B_HEAD, 0.14f, 0f, 0f);
-            setB(B_L_UPPER_ARM, 0.34f, 0.12f, -0.96f);
-            setB(B_L_LOWER_ARM, -0.92f, 0.42f, -0.25f);
-            setB(B_L_HAND, 0.22f, 0.08f, 0.15f);
-            setB(B_R_UPPER_ARM, 0.34f, -0.12f, 0.96f);
-            setB(B_R_LOWER_ARM, -0.92f, -0.42f, 0.25f);
-            setB(B_R_HAND, 0.22f, -0.08f, -0.15f);
-            setHandCurl(true, 0.25f, 0.42f, 0.50f, 0.62f, 0.68f);
-            setHandCurl(false, 0.25f, 0.42f, 0.50f, 0.62f, 0.68f);
+            setBQ(B_HIPS, 0f, 0f, 0f, 1f);
+            setBQ(B_SPINE, 0.040f, 0f, 0f, 0.99920f);
+            setBQ(B_CHEST, 0.030f, 0f, 0f, 0.99955f);
+            setBQ(B_UPPER_CHEST, 0.015f, 0f, 0f, 0.99989f);
+            setBQ(B_NECK, 0.050f, 0f, 0f, 0.99875f);
+            setBQ(B_HEAD, 0.070f, 0f, 0f, 0.99755f);
+            setBQ(B_L_SHOULDER, 0f, 0f, 0f, 1f);
+            setBQ(B_L_UPPER_ARM, 0.20830f, -0.39927f, -0.41298f, 0.79161f);
+            setBQ(B_L_LOWER_ARM, 0.20033f, -0.37508f, 0.39570f, 0.81401f);
+            setBQ(B_L_HAND, -0.01096f, 0.02078f, -0.05458f, 0.99823f);
+            setBQ(B_R_SHOULDER, 0f, 0f, 0f, 1f);
+            setBQ(B_R_UPPER_ARM, 0.20830f, 0.39927f, 0.41298f, 0.79161f);
+            setBQ(B_R_LOWER_ARM, 0.20033f, 0.37508f, -0.39570f, 0.81401f);
+            setBQ(B_R_HAND, -0.01096f, -0.02078f, 0.05458f, 0.99823f);
+            setBQ(B_L_UPPER_LEG, -0.015f, 0.020f, 0.022f, 0.99944f);
+            setBQ(B_L_LOWER_LEG, 0.025f, 0f, 0f, 0.99969f);
+            setBQ(B_L_FOOT, -0.010f, 0f, -0.015f, 0.99984f);
+            setBQ(B_L_TOE, 0f, 0f, 0f, 1f);
+            setBQ(B_R_UPPER_LEG, 0.015f, -0.025f, -0.015f, 0.99946f);
+            setBQ(B_R_LOWER_LEG, 0.045f, 0f, 0f, 0.99899f);
+            setBQ(B_R_FOOT, -0.035f, 0f, 0.010f, 0.99934f);
+            setBQ(B_R_TOE, 0f, 0f, 0f, 1f);
+            setBQ(B_L_HEM, 0f, 0f, 0f, 1f);
+            setBQ(B_R_HEM, 0f, 0f, 0f, 1f);
+            setHandCurl(true, 0.22f, 0.42f, 0.50f, 0.60f, 0.66f);
+            setHandCurl(false, 0.22f, 0.42f, 0.50f, 0.60f, 0.66f);
         } else if (p.equals("kbd_peek")) {
-            // Verified VRM1 world-space hand placement: wrists rest right beside chin (+Z forward),
-            // palms face DOWN over keyboard top rim, fingertips physically press ON the border!
+            // Anatomically verified peek hands: UA_twist=1°, LA_twist=3°, H_twist=0°, H_ang=12°!
+            // Palms face DOWN (-Y) right onto Gboard's top bezel, fingers FORWARD (+Z), thumbs INWARD!
+            useQuatBodyPose = true;
             setMorphTarget(M_HAPPY, 0.42f);
             setMorphTarget(M_RELAXED, 0.22f);
-            setB(B_SPINE, 0.14f, 0f, 0f);
-            setB(B_CHEST, 0.10f, 0f, 0f);
-            setB(B_NECK, -0.08f, 0f, 0f);
-            setB(B_HEAD, -0.08f, 0f, 0f);
-            setB(B_L_UPPER_ARM, 0.0f, -0.95f, 0.24f);
-            setB(B_L_LOWER_ARM, 0.0f, -0.45f, 0.28f);
-            setB(B_L_HAND, 0.20f, 0.0f, -0.68f);
-            setB(B_R_UPPER_ARM, 0.0f, 0.95f, -0.24f);
-            setB(B_R_LOWER_ARM, 0.0f, 0.45f, -0.28f);
-            setB(B_R_HAND, 0.20f, 0.0f, 0.68f);
-            setHandCurl(true, 0.18f, 0.46f, 0.52f, 0.60f, 0.66f);
-            setHandCurl(false, 0.18f, 0.46f, 0.52f, 0.60f, 0.66f);
+            setBQ(B_HIPS, 0f, 0f, 0f, 1f);
+            setBQ(B_SPINE, 0.060f, 0f, 0f, 0.99820f);
+            setBQ(B_CHEST, 0.040f, 0f, 0f, 0.99920f);
+            setBQ(B_UPPER_CHEST, 0f, 0f, 0f, 1f);
+            setBQ(B_NECK, -0.040f, 0f, 0f, 0.99920f);
+            setBQ(B_HEAD, -0.040f, 0f, 0f, 0.99920f);
+            setBQ(B_L_SHOULDER, 0f, 0f, 0f, 1f);
+            setBQ(B_L_UPPER_ARM, -0.08167f, -0.46474f, 0.15261f, 0.86837f);
+            setBQ(B_L_LOWER_ARM, -0.13396f, -0.38759f, -0.03241f, 0.91147f);
+            setBQ(B_L_HAND, 0.00313f, 0.05846f, -0.18968f, 0.98010f);
+            setBQ(B_R_SHOULDER, 0f, 0f, 0f, 1f);
+            setBQ(B_R_UPPER_ARM, -0.08167f, 0.46474f, -0.15261f, 0.86837f);
+            setBQ(B_R_LOWER_ARM, -0.13396f, 0.38759f, 0.03241f, 0.91147f);
+            setBQ(B_R_HAND, 0.00313f, -0.05846f, 0.18968f, 0.98010f);
+            setBQ(B_L_UPPER_LEG, 0f, 0f, 0f, 1f);
+            setBQ(B_L_LOWER_LEG, 0f, 0f, 0f, 1f);
+            setBQ(B_L_FOOT, 0f, 0f, 0f, 1f);
+            setBQ(B_L_TOE, 0f, 0f, 0f, 1f);
+            setBQ(B_R_UPPER_LEG, 0f, 0f, 0f, 1f);
+            setBQ(B_R_LOWER_LEG, 0f, 0f, 0f, 1f);
+            setBQ(B_R_FOOT, 0f, 0f, 0f, 1f);
+            setBQ(B_R_TOE, 0f, 0f, 0f, 1f);
+            setBQ(B_L_HEM, 0f, 0f, 0f, 1f);
+            setBQ(B_R_HEM, 0f, 0f, 0f, 1f);
+            setHandCurl(true, 0.18f, 0.44f, 0.50f, 0.58f, 0.64f);
+            setHandCurl(false, 0.18f, 0.44f, 0.50f, 0.58f, 0.64f);
         } else if (p.equals("rumba")) {
             setMorphTarget(M_HAPPY, 0.65f);
             setMorphTarget(M_RELAXED, 0.35f);
@@ -1198,99 +1231,6 @@ final class PerchGlRig {
                 addPreRot(B_R_LOWER_ARM, 0f, beat * 0.20f, -beat * 0.16f);
                 addPreRot(B_L_HAND, 0f, -beat * 0.14f, beat * 0.12f);
                 addPreRot(B_R_HAND, 0f, beat * 0.14f, -beat * 0.12f);
-            } else if (curPose.equals("typing")) {
-                float k = time * 11.5f * (0.85f + 0.15f * energyMult);
-                float tapL = Math.max(0f, (float) Math.sin(k));
-                float tapR = Math.max(0f, (float) Math.sin(k + 3.14159265f));
-                float look = (float) Math.sin(time * 2.4f);
-                addRot(B_HEAD, 0.04f * (tapL + tapR), look * 0.10f, -look * 0.05f);
-                addRot(B_L_LOWER_ARM, tapL * 0.06f, 0f, 0f);
-                addRot(B_L_HAND, tapL * 0.18f, 0f, 0f);
-                addRot(B_R_LOWER_ARM, tapR * 0.06f, 0f, 0f);
-                addRot(B_R_HAND, tapR * 0.18f, 0f, 0f);
-                // Live alternating finger typing taps across all 10 fingers!
-                float sL = -1f, sR = 1f;
-                for (int fi = 0; fi < 4; fi++) {
-                    float fL = Math.max(0f, (float) Math.sin(k + fi * 1.15f)) * 0.38f + 0.25f;
-                    float fR = Math.max(0f, (float) Math.sin(k + 1.8f + fi * 1.15f)) * 0.38f + 0.25f;
-                    int b = (4 + fi * 3) * 4;
-                    eulerXYZToQuatAt(0f, 0f, sL * fL * 0.8f, lHandTgtQ, b);
-                    eulerXYZToQuatAt(0f, 0f, sL * fL * 1.0f, lHandTgtQ, b + 4);
-                    eulerXYZToQuatAt(0f, 0f, sR * fR * 0.8f, rHandTgtQ, b);
-                    eulerXYZToQuatAt(0f, 0f, sR * fR * 1.0f, rHandTgtQ, b + 4);
-                }
-            } else if (curPose.equals("kbd_peek")) {
-                // Real-typing-only key presses + adorable idle peek -> notice -> bend back & laugh!
-                float pressL = kbdTapL;
-                float pressR = kbdTapR;
-                boolean recentlyTyped = (time - kbdLastTapTime) < 1.8f;
-                float peekBend = 0f, lookSide = 0f, laughBack = 0f, giggle = 0f;
-                if (!recentlyTyped) {
-                    float cyc = time % 8.2f;
-                    if (cyc >= 2.0f && cyc < 2.65f) {
-                        // Phase 1: bend forward to peek at screen
-                        float u = (cyc - 2.0f) / 0.65f;
-                        peekBend = (float) Math.sin(u * 1.5707963f);
-                        lookSide = (float) Math.sin(u * 3.14159265f) * 0.14f;
-                    } else if (cyc >= 2.65f && cyc < 3.45f) {
-                        // Phase 2: hold peek, scan slightly left/right
-                        peekBend = 1.0f;
-                        lookSide = (float) Math.sin((cyc - 2.65f) * 4.5f) * 0.18f;
-                    } else if (cyc >= 3.45f && cyc < 4.45f) {
-                        // Phase 3: bend back & laugh joyfully!
-                        float u = (cyc - 3.45f) / 1.0f;
-                        float arch = (float) Math.sin(u * 3.14159265f);
-                        peekBend = Math.max(0f, 1.0f - u * 3.2f);
-                        laughBack = arch;
-                        giggle = arch * (0.55f + 0.45f * Math.abs((float) Math.sin(cyc * 18.0f)));
-                    }
-                }
-                kbdPeekLaughAmt = laughBack;
-                float bias = (pressL - pressR);
-                // Keep spine/chest upright so shoulders & hands NEVER drop under the keyboard!
-                // Bend ONLY neck + head for peek -> look -> bend back & laugh!
-                float headBend = (recentlyTyped ? 0.08f : 0f) + peekBend * 0.18f - laughBack * 0.22f;
-                addRot(B_SPINE, 0f, lookSide * 0.22f, -giggle * 0.020f);
-                addRot(B_CHEST, giggle * 0.025f, lookSide * 0.22f, giggle * 0.020f);
-                addRot(B_NECK, headBend * 0.45f, lookSide * 0.35f, 0f);
-                addRot(B_HEAD,
-                    0.04f + headBend * 0.75f + (pressL + pressR) * 0.03f,
-                    bias * 0.12f + lookSide * 0.75f + sway * 0.03f,
-                    -bias * 0.05f + peekBend * 0.09f - laughBack * 0.06f);
-                if (recentlyTyped) {
-                    setMorphTarget(M_HAPPY, 0.68f);
-                    setMorphTarget(M_SURPRISED, 0f);
-                    setMorphTarget(M_AA, (pressL + pressR) * 0.16f);
-                } else if (laughBack > 0.05f) {
-                    setMorphTarget(M_HAPPY, 0.42f + laughBack * 0.58f);
-                    setMorphTarget(M_SURPRISED, 0f);
-                    setMorphTarget(M_AA, giggle * 0.52f);
-                } else if (peekBend > 0.25f) {
-                    setMorphTarget(M_HAPPY, 0.30f);
-                    setMorphTarget(M_SURPRISED, peekBend * 0.42f);
-                    setMorphTarget(M_AA, 0f);
-                } else {
-                    setMorphTarget(M_HAPPY, 0.42f);
-                    setMorphTarget(M_SURPRISED, 0f);
-                    setMorphTarget(M_AA, 0f);
-                }
-                // Clank hands down ONLY when typing really happens (otherwise calm resting hands!).
-                addPreRot(B_L_UPPER_ARM, 0f, 0f, -pressL * 0.16f);
-                addPreRot(B_R_UPPER_ARM, 0f, 0f, pressR * 0.16f);
-                addPreRot(B_L_HAND, 0f, 0f, -pressL * 0.28f);
-                addPreRot(B_R_HAND, 0f, 0f, pressR * 0.28f);
-                float sL = -1f, sR = 1f;
-                for (int fi = 0; fi < 4; fi++) {
-                    float cL = 0.46f + fi * 0.05f + kbdTapL * (fi < 2 ? 0.40f : 0.18f);
-                    float cR = 0.46f + fi * 0.05f + kbdTapR * (fi < 2 ? 0.40f : 0.18f);
-                    int b = (4 + fi * 3) * 4;
-                    eulerXYZToQuatAt(0f, 0f, sL * cL * 0.72f, lHandTgtQ, b);
-                    eulerXYZToQuatAt(0f, 0f, sL * cL * 0.95f, lHandTgtQ, b + 4);
-                    eulerXYZToQuatAt(0f, 0f, sL * cL * 0.65f, lHandTgtQ, b + 8);
-                    eulerXYZToQuatAt(0f, 0f, sR * cR * 0.72f, rHandTgtQ, b);
-                    eulerXYZToQuatAt(0f, 0f, sR * cR * 0.95f, rHandTgtQ, b + 4);
-                    eulerXYZToQuatAt(0f, 0f, sR * cR * 0.65f, rHandTgtQ, b + 8);
-                }
             } else if (curPose.equals("walk")) {
                 float step = time * 4.4f * (0.85f + 0.15f * energyMult);
                 float s = (float) Math.sin(step), c = (float) Math.cos(step);
@@ -1370,6 +1310,87 @@ final class PerchGlRig {
             addRot(B_R_UPPER_LEG, -breath * 0.015f * energy, 0f, -sway * 0.018f * energy);
         }
         } // end !usingClip
+
+        // Dedicated live drivers for quaternion-posed typing & kbd_peek (true +X downward keystroke press!)
+        if (!usingClip && curPose.equals("typing")) {
+            float k = time * 11.5f * (0.85f + 0.15f * energyMult);
+            float tapL = Math.max(0f, (float) Math.sin(k));
+            float tapR = Math.max(0f, (float) Math.sin(k + 3.14159265f));
+            float look = (float) Math.sin(time * 2.4f);
+            addRot(B_HEAD, 0.04f * (tapL + tapR), look * 0.10f, -look * 0.05f);
+            addPreRot(B_L_LOWER_ARM, tapL * 0.05f, 0f, 0f);
+            addPreRot(B_L_HAND, tapL * 0.14f, 0f, 0f);
+            addPreRot(B_R_LOWER_ARM, tapR * 0.05f, 0f, 0f);
+            addPreRot(B_R_HAND, tapR * 0.14f, 0f, 0f);
+            float sL = -1f, sR = 1f;
+            for (int fi = 0; fi < 4; fi++) {
+                float fL = Math.max(0f, (float) Math.sin(k + fi * 1.15f)) * 0.36f + 0.24f;
+                float fR = Math.max(0f, (float) Math.sin(k + 1.8f + fi * 1.15f)) * 0.36f + 0.24f;
+                int b = (4 + fi * 3) * 4;
+                eulerXYZToQuatAt(0f, 0f, sL * fL * 0.78f, lHandTgtQ, b);
+                eulerXYZToQuatAt(0f, 0f, sL * fL * 0.96f, lHandTgtQ, b + 4);
+                eulerXYZToQuatAt(0f, 0f, sR * fR * 0.78f, rHandTgtQ, b);
+                eulerXYZToQuatAt(0f, 0f, sR * fR * 0.96f, rHandTgtQ, b + 4);
+            }
+        } else if (!usingClip && curPose.equals("kbd_peek")) {
+            float pressL = kbdTapL;
+            float pressR = kbdTapR;
+            boolean recentlyTyped = (time - kbdLastTapTime) < 1.8f;
+            float peekBend = 0f, lookSide = 0f, laughBack = 0f, giggle = 0f;
+            if (!recentlyTyped) {
+                float cyc = time % 8.2f;
+                if (cyc >= 2.0f && cyc < 2.65f) {
+                    float u = (cyc - 2.0f) / 0.65f;
+                    peekBend = (float) Math.sin(u * 1.5707963f);
+                    lookSide = (float) Math.sin(u * 3.14159265f) * 0.14f;
+                } else if (cyc >= 2.65f && cyc < 3.45f) {
+                    peekBend = 1.0f;
+                    lookSide = (float) Math.sin((cyc - 2.65f) * 4.5f) * 0.18f;
+                } else if (cyc >= 3.45f && cyc < 4.45f) {
+                    float u = (cyc - 3.45f) / 1.0f;
+                    float arch = (float) Math.sin(u * 3.14159265f);
+                    peekBend = Math.max(0f, 1.0f - u * 3.2f);
+                    laughBack = arch;
+                    giggle = arch * (0.55f + 0.45f * Math.abs((float) Math.sin(cyc * 18.0f)));
+                }
+            }
+            kbdPeekLaughAmt = laughBack;
+            float bias = (pressL - pressR);
+            float headBend = (recentlyTyped ? 0.08f : 0f) + peekBend * 0.18f - laughBack * 0.22f;
+            addRot(B_SPINE, 0f, lookSide * 0.22f, -giggle * 0.020f);
+            addRot(B_CHEST, giggle * 0.025f, lookSide * 0.22f, giggle * 0.020f);
+            addRot(B_NECK, headBend * 0.45f, lookSide * 0.35f, 0f);
+            addRot(B_HEAD,
+                0.04f + headBend * 0.75f + (pressL + pressR) * 0.03f,
+                bias * 0.12f + lookSide * 0.75f + sway * 0.03f,
+                -bias * 0.05f + peekBend * 0.09f - laughBack * 0.06f);
+            if (recentlyTyped) {
+                setMorphTarget(M_HAPPY, 0.68f); setMorphTarget(M_SURPRISED, 0f); setMorphTarget(M_AA, (pressL + pressR) * 0.16f);
+            } else if (laughBack > 0.05f) {
+                setMorphTarget(M_HAPPY, 0.42f + laughBack * 0.58f); setMorphTarget(M_SURPRISED, 0f); setMorphTarget(M_AA, giggle * 0.52f);
+            } else if (peekBend > 0.25f) {
+                setMorphTarget(M_HAPPY, 0.30f); setMorphTarget(M_SURPRISED, peekBend * 0.42f); setMorphTarget(M_AA, 0f);
+            } else {
+                setMorphTarget(M_HAPPY, 0.42f); setMorphTarget(M_SURPRISED, 0f); setMorphTarget(M_AA, 0f);
+            }
+            // True downward keystroke press around world +X (zero sideways wrist twist!).
+            addPreRot(B_L_LOWER_ARM, pressL * 0.09f, 0f, 0f);
+            addPreRot(B_R_LOWER_ARM, pressR * 0.09f, 0f, 0f);
+            addPreRot(B_L_HAND, pressL * 0.20f, 0f, 0f);
+            addPreRot(B_R_HAND, pressR * 0.20f, 0f, 0f);
+            float sL = -1f, sR = 1f;
+            for (int fi = 0; fi < 4; fi++) {
+                float cL = 0.44f + fi * 0.05f + kbdTapL * (fi < 2 ? 0.38f : 0.16f);
+                float cR = 0.44f + fi * 0.05f + kbdTapR * (fi < 2 ? 0.38f : 0.16f);
+                int b = (4 + fi * 3) * 4;
+                eulerXYZToQuatAt(0f, 0f, sL * cL * 0.72f, lHandTgtQ, b);
+                eulerXYZToQuatAt(0f, 0f, sL * cL * 0.95f, lHandTgtQ, b + 4);
+                eulerXYZToQuatAt(0f, 0f, sL * cL * 0.65f, lHandTgtQ, b + 8);
+                eulerXYZToQuatAt(0f, 0f, sR * cR * 0.72f, rHandTgtQ, b);
+                eulerXYZToQuatAt(0f, 0f, sR * cR * 0.95f, rHandTgtQ, b + 4);
+                eulerXYZToQuatAt(0f, 0f, sR * cR * 0.65f, rHandTgtQ, b + 8);
+            }
+        }
 
         // Update shirt/skirt hem springs AND follow upper-leg swing so thighs NEVER poke through fabric!
         float hemForce = clamp(sway * 0.6f + yawVelInput * 0.16f + impulseX * 0.7f, -1.6f, 1.6f);

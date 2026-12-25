@@ -1,5 +1,14 @@
 # Changelog
 
+## v3.10.1 (2026-12-25) — Straight-Wrist Anatomy Fix, Forward Typing Hands, Clean Walk & Border Shape Setting
+- **Fixed backward `typing` & `kbd_peek` hands (`PerchGlRig.java`):** Replaced Euler hand angles that pointed fingers backward (`-Z`) and flipped palms upward with anatomically verified quaternion chains (**palms DOWN `-Y`, fingers FORWARD `+Z`, thumbs INWARD**, `H_twist = 0°–1°`). Fixed keystroke press axis from sideways Z-roll to true downward **`+X` pitch** and raised `kbd_peek` wrists (`y = 1.38 m`) so all 10 solid fingers rest directly on Gboard's toolbar bezel.
+- **Fixed twisted `Double Peace` wrists (`PerchGlRig.java`):** Shifted the palm-forward rotation cleanly into natural shoulder roll + forearm supination instead of cranking the wrists (`79°/67°` → **`10°`**, `H_twist = 3°`), keeping upright V-signs right beside her cheeks.
+- **Straightened wrists & fixed leg-crossing walk (`render-3d/bake-vrma.mjs`, `assets/anims/*.p3a`):**
+  - Removed Mixamo's baked `35°–91°` non-T-pose rest wrist bends across all 8 `.p3a` clips (`walk`: **`0°`**, `rumba`: **`22°/15°`**, `hiphop`: **`22°/22°`**, `wave`: **`14°/24°`**, `happy_idle`: **`17°`**, `thinking`: **`16°/15°`**, `clap`: **`23°/28°`**, `relax`: **`28°`**).
+  - Limited inward thigh crossover on `walk.p3a` (`-0.43/+0.35` → **`-0.10/+0.07`**) so she walks naturally forward instead of scissoring her legs.
+  - Added gentle outward arm padding (`+0.09 rad`) on `hiphop.p3a` for puffy cardigan clearance.
+- **New `Border shape` setting (`Main.java`, `PerchGlScene.java`, `PerchGlShaders.java`):** Choose between **`Curved S-Wave`** (default) and **`Straight`** live with zero restart, updating both the AI top bar (`StripBgView`) and the Home status-bar veil (`uWaveMode`).
+
 ## v3.10.0 (2026-12-25) — Real Motion-Captured `.vrma` Playback (`P3A1`)
 - **Replaced procedural dance/walk sine-wave loops with real keyframed mocap playback (`PerchGlRig.java`, `PerchAssetCache.java`, `PerchGlScene.java`, `render-3d/bake-vrma.mjs`):**
   - Added compact binary **`P3A1`** format (`14 B` header + `198 B/frame`: `hipsDx/Dy/Dz` + `24 × 4 × int16` unit quaternions at `20 fps`, smoothly NLERP'd at `60 fps` with zero per-frame heap allocations).
