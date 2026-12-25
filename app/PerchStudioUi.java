@@ -35,6 +35,7 @@ import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -72,7 +73,7 @@ final class PerchStudioUi {
     private static final int C_WARN_BG     = 0x2EF59E0B;
 
     private static final int TAB_HOME = 0, TAB_STUDIO = 1, TAB_PERCH = 2, TAB_MORE = 3;
-    private static final int STAB_POSES = 0, STAB_DANCES = 1, STAB_AUTO = 2;
+    private static final int STAB_POSES = 0, STAB_DANCES = 1, STAB_TRIGGERS = 2;
 
     // Charming signature hero poses cycled on Home (NEVER Walk or awkward idle!)
     private static final String[] HERO_POSES = { "Wink + Waist", "Double Peace", "Hands on Waist" };
@@ -138,6 +139,11 @@ final class PerchStudioUi {
     private TextView perchGreetTxt, perchTitleTxt, locStatusTxt;
     private ImageView perchAvatarIv;
     private TextView wallBadgeTxt, notifBadgeTxt, typingBadgeTxt, usageBadgeTxt, overlayBadgeTxt;
+    private ScrollView moreScroll;
+    private View homeWallBanner, moreWallBanner;
+    private final List<TextView> appEntrancePills = new ArrayList<>();
+    private final List<TextView> lockEntrancePills = new ArrayList<>();
+    private final List<TextView> unlockPosePills = new ArrayList<>();
     private TextView studioCharPillD, studioCharPillA, studioZoomBtn;
     private FrameLayout studioThumbDef, studioThumbA;
     private LinearLayout studioCardArea;
@@ -145,12 +151,13 @@ final class PerchStudioUi {
     private final List<TileRef> studioTiles = new ArrayList<>();
     private final List<TextView> borderPills = new ArrayList<>();
     private final List<TextView> langPills = new ArrayList<>();
+    private final List<TextView> sidePills = new ArrayList<>();
     private final List<View> charCards = new ArrayList<>();
     private Button applyPoseBtn;
     private int greetIdx = 0;
 
-    // Instant T-Shape Spin Fly-In + Pink Japanese Sakura Wind Vortex state!
-    private SakuraVortexView sakuraBack, sakuraFront;
+    // Shared entrance FX (PerchEntranceFx): T-Shape spin fly-in + 3D-layered petal/blossom wind vortex
+    private PerchEntranceFx.VortexView sakuraBack, sakuraFront;
     private boolean entranceArmed = true;
     private boolean entranceRunning = false;
     private long entranceStartMs = 0L;
@@ -159,19 +166,6 @@ final class PerchStudioUi {
     private int lastEntranceKind = -1;
     private int entranceAvailH = 0;
     private final java.util.Random entranceRng = new java.util.Random();
-    private final float[] sakTheta = new float[40];
-    private final float[] sakRad   = new float[40];
-    private final float[] sakYOff  = new float[40];
-    private final float[] sakSize  = new float[40];
-    private final float[] sakSpd   = new float[40];
-    private final float[] sakSpin  = new float[40];
-    private final int[]   sakColor = new int[40];
-    private final boolean[] sakIsBlossom = new boolean[40];
-    private static final int[] SAKURA_PAL = { 0xFFFFF0F6, 0xFFFFD4E6, 0xFFFFB5D3, 0xFFFF96C0, 0xFFF7BCE0 };
-    private static final int[] STAR_PAL   = { 0xFFFFF4DC, 0xFFFFD5E5, 0xFFFFE6A8, 0xFFFFB7D5, 0xFFF8D0FF };
-    private static final int[] LAV_PAL    = { 0xFFF5ECFF, 0xFFE3C8FF, 0xFFFFCBE5, 0xFFCDB4FF, 0xFFFFDDF0 };
-    private static final long ENTRANCE_FLIGHT_MS = 1320L;
-    private static final long ENTRANCE_TOTAL_MS  = 2200L;
 
     private static final class TileRef {
         final String label;
@@ -261,10 +255,8 @@ final class PerchStudioUi {
         if (bgHomeBmp != null) globalBgView.setImageBitmap(bgHomeBmp);
         root.addView(globalBgView, new FrameLayout.LayoutParams(-1, -1));
 
-        // Shared persistent live 3D TextureView stage (Home & Studio!) with 3D-layered Sakura wind vortex!
-        initSakuraPetals();
-        sakuraBack = new SakuraVortexView(act, false);
-        sakuraBack.setVisibility(View.GONE);
+        // Shared persistent live 3D TextureView stage (Home & Studio!) with 3D-layered petal wind vortex!
+        sakuraBack = new PerchEntranceFx.VortexView(act, false);
         root.addView(sakuraBack, new FrameLayout.LayoutParams(-1, -1));
 
         initSharedGlStage();
@@ -283,8 +275,7 @@ final class PerchStudioUi {
         root.addView(bodyLayer, bLp);
 
         // Foreground sakura petals & wind ribbons swirl across her body (100% touch-transparent!)
-        sakuraFront = new SakuraVortexView(act, true);
-        sakuraFront.setVisibility(View.GONE);
+        sakuraFront = new PerchEntranceFx.VortexView(act, true);
         root.addView(sakuraFront, new FrameLayout.LayoutParams(-1, -1));
 
         // Glossy floating bottom navigation bar
@@ -332,11 +323,12 @@ final class PerchStudioUi {
 
         glView.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
             @Override public void onSurfaceTextureAvailable(SurfaceTexture st, int w, int h) {
+                if (glHost == null) return;
                 glHost.setSurfaceTexture(st, w, h);
                 if (glActive) glHost.resume();
             }
-            @Override public void onSurfaceTextureSizeChanged(SurfaceTexture st, int w, int h) { glHost.setSurfaceTexture(st, w, h); }
-            @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture st) { glHost.surfaceDestroyed(); return true; }
+            @Override public void onSurfaceTextureSizeChanged(SurfaceTexture st, int w, int h) { if (glHost != null) glHost.setSurfaceTexture(st, w, h); }
+            @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture st) { if (glHost != null) glHost.surfaceDestroyed(); return true; }
             @Override public void onSurfaceTextureUpdated(SurfaceTexture st) {}
         });
 
@@ -387,12 +379,12 @@ final class PerchStudioUi {
         int availH = root.getHeight() > dp(300) ? root.getHeight() - dp(62) : Math.max(dp(440), sh - dp(100) - dp(62));
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) glSlot.getLayoutParams();
         if (tab == TAB_HOME) {
-            // Big lush waist-up hero portrait ending cleanly above the shortcut card gap!
+            // Full-body hero portrait (head to shoes, ZERO cropped legs!) filling the stage cleanly
             lp.width = ViewGroup.LayoutParams.MATCH_PARENT;
-            lp.height = Math.max(dp(250), availH - dp(250));
-            lp.topMargin = dp(42);
+            lp.height = Math.max(dp(260), availH - dp(204));
+            lp.topMargin = dp(38);
             lp.leftMargin = 0; lp.rightMargin = 0;
-            glScene.setTransform(0.42f, 1.48f, 1.42f, 0f, 1f);
+            glScene.setTransform(0.42f, 0.96f, 0.90f, 0f, 1f);
             glScene.setRotation(0.08f, 0f);
             glScene.setPose(poseIdForLabel(HERO_POSES[heroPoseIdx]));
             glSlot.setVisibility(View.VISIBLE);
@@ -400,7 +392,7 @@ final class PerchStudioUi {
             if (glHost != null) glHost.resume();
         } else if (tab == TAB_STUDIO) {
             int top = dp(48 + 42);
-            int sheetH = dp(264);
+            int sheetH = dp(300);
             int stageH = Math.max(dp(200), Math.min(dp(300), availH - top - sheetH));
             lp.width = Math.max(dp(180), sw - dp(136));
             lp.height = stageH;
@@ -496,6 +488,11 @@ final class PerchStudioUi {
             0xFFFBEAFF, 0xFFF2C2FA, 0xFFEC9CF2, 0xFFFFFFFF, v -> switchTab(TAB_PERCH)),
             new LinearLayout.LayoutParams(0, dp(82), 1f));
         col.addView(cards, topGap(8));
+
+        // Wallpaper persistence hint (ColorOS resets HomeWall to ImageWallpaper after updates) — one tap to restore
+        homeWallBanner = makeWallBanner("Live wallpaper off — tap to set Perch Seamless Home");
+        homeWallBanner.setVisibility(Main.isWallActive(act) ? View.GONE : View.VISIBLE);
+        col.addView(homeWallBanner, topGap(8));
 
         // Quick Actions
         LinearLayout qaHdr = new LinearLayout(act);
@@ -658,7 +655,7 @@ final class PerchStudioUi {
         LinearLayout subBar = new LinearLayout(act);
         subBar.setBackground(roundBg(0xFFD9CDF5, 14, 0, 0));
         subBar.setPadding(dp(3), dp(3), dp(3), dp(3));
-        String[] stNames = { "Poses", "Dances", "Auto" };
+        String[] stNames = { "Poses", "Dances", "Triggers" };
         for (int i = 0; i < 3; i++) {
             final int idx = i;
             TextView tv = txt(stNames[i], 12.5f, C_MUTED_DARK, true);
@@ -671,7 +668,9 @@ final class PerchStudioUi {
 
         studioCardArea = new LinearLayout(act);
         studioCardArea.setOrientation(LinearLayout.VERTICAL);
-        sheet.addView(studioCardArea, margined(-1, 148, 0, 0, 9, 0, 0));
+        LinearLayout.LayoutParams areaLp = new LinearLayout.LayoutParams(-1, 0, 1f);
+        areaLp.topMargin = dp(9);
+        sheet.addView(studioCardArea, areaLp);
 
         applyPoseBtn = new Button(act);
         applyPoseBtn.setAllCaps(false);
@@ -691,7 +690,7 @@ final class PerchStudioUi {
         });
         sheet.addView(applyPoseBtn, margined(-1, 42, 0, 0, 8, 0, 0));
 
-        col.addView(sheet, new LinearLayout.LayoutParams(-1, dp(264)));
+        col.addView(sheet, new LinearLayout.LayoutParams(-1, dp(300)));
         selectStudioSubTab(STAB_POSES);
         refreshStudioSelection();
         return wrap;
@@ -769,13 +768,33 @@ final class PerchStudioUi {
                     p.edit().putString("animEnergy", em).apply();
                     if (glScene != null) glScene.setEnergy(Main.energyMult(em));
                     Main.notifyWall();
-                    selectStudioSubTab(STAB_AUTO);
+                    selectStudioSubTab(STAB_TRIGGERS);
                 });
                 eRow.addView(ep, margined(0, 28, 1f, 0, 0, i < 2 ? 6 : 0, 0));
             }
             studioCardArea.addView(eRow, margined(-1, 32, 0, 0, 4, 0, 0));
+            studioCardArea.addView(makeCompactToggleRow("Lip-sync", "lipSync", true));
         }
         refreshStudioSelection();
+    }
+
+    private LinearLayout makeCompactToggleRow(String title, final String key, boolean def) {
+        LinearLayout row = new LinearLayout(act);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackground(roundBg(0xFFFFFFFF, 12, 0xFFD9CCF5, 1f));
+        row.setPadding(dp(12), 0, dp(8), 0);
+        row.addView(txt(title, 11.5f, C_INK_DARK, true), new LinearLayout.LayoutParams(0, -2, 1f));
+        Switch s = new Switch(act);
+        styleSwitch(s, C_ACCENT, 0xFFD0C4EC);
+        s.setChecked(p.getBoolean(key, def));
+        s.setOnCheckedChangeListener((b, v) -> {
+            p.edit().putBoolean(key, v).apply();
+            if ("lipSync".equals(key) && glScene != null) glScene.setLipSyncEnabled(v);
+            Main.updateStripSlotFromPrefs(act); Main.launch(act, ""); Main.notifyWall();
+        });
+        row.addView(s, new LinearLayout.LayoutParams(-2, dp(30)));
+        row.setLayoutParams(margined(-1, 32, 0, 0, 0, 0, 4));
+        return row;
     }
 
     private LinearLayout makeTriggerRow(String title, final String key, final String[] opts, final String def) {
@@ -836,7 +855,7 @@ final class PerchStudioUi {
         final Main.Stage st = Main.stageInstance;
         if (st != null && st.handler != null) st.handler.post(() -> { if (st.peekHands != null) st.peekHands.setCharacter(cid); });
         if (glScene != null) glScene.setCharacter(cid);
-        if (perchAvatarIv != null) perchAvatarIv.setImageBitmap(cid.equals(PerchGlScene.CHAR_AVATAR_A) ? thumbAvaBmp : thumbDefBmp);
+        refreshAvatarThumb();
         Main.notifyWall();
         Toast.makeText(act, "Switched to " + (cid.equals(PerchGlScene.CHAR_AVATAR_A) ? "AvatarSample A" : "Default"), Toast.LENGTH_SHORT).show();
         refreshStudioSelection();
@@ -905,10 +924,11 @@ final class PerchStudioUi {
         gCard.setOnClickListener(v -> {
             greetIdx = (greetIdx + 1) % PERCH_GREETS.length;
             perchGreetTxt.setText(String.format(PERCH_GREETS[greetIdx], displayName()));
+            refreshAvatarThumb();
         });
         col.addView(gCard);
 
-        // Control Card + Miniature Cozy Bedroom Location Preview!
+        // Control Card: title / status + Start / Pause / Fly!
         LinearLayout mainCard = frostedCard();
         LinearLayout titleRow = new LinearLayout(act);
         titleRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -928,23 +948,42 @@ final class PerchStudioUi {
         sp.addView(perchStatusTxt);
         titleRow.addView(sp);
         mainCard.addView(titleRow);
+        TextView mainHint = txt("One living companion · top bar, HomeWall & lockscreen", 10.5f, C_MUTED_DARK, false);
+        mainHint.setPadding(0, dp(3), 0, 0);
+        mainCard.addView(mainHint);
 
-        // Location Row with real cozy bedroom thumbnail!
+        LinearLayout ctrlRow = new LinearLayout(act);
+        ctrlRow.setPadding(0, dp(10), 0, 0);
+        ctrlRow.addView(pillBtn("Start", C_ACCENT, 0xFFFFFFFF, v -> { act.start("happy"); refresh(); }),
+            margined(0, 36, 1f, 0, 0, 6, 0));
+        ctrlRow.addView(pillBtn("Pause", 0xFFEEE8FC, C_ACCENT_DARK, v -> { Main.pause(act); refresh(); }),
+            margined(0, 36, 1f, 0, 0, 6, 0));
+        ctrlRow.addView(miniBtn("Fly!", v -> {
+            if (!p.getBoolean("enabled", false) || !Settings.canDrawOverlays(act)) { Toast.makeText(act, "Tap Start first", Toast.LENGTH_SHORT).show(); return; }
+            act.startForegroundService(new Intent(act, Main.Stage.class).putExtra("cmd", "flyPreview"));
+        }), margined(0, 36, 0.75f, 0, 0, 0, 0));
+        mainCard.addView(ctrlRow);
+        col.addView(mainCard, topGap(12));
+
+        // Location Card: optional coarse foreground check + cozy bedroom preview!
+        LinearLayout locCard = frostedCard();
+        LinearLayout locTitleRow = new LinearLayout(act);
+        locTitleRow.setGravity(Gravity.CENTER_VERTICAL);
+        locTitleRow.addView(vecIcon(R.drawable.ic_pin, C_ACCENT_DARK), new LinearLayout.LayoutParams(dp(17), dp(17)));
+        TextView locTitle = txt("Location", 13.5f, C_INK_DARK, true);
+        locTitle.setPadding(dp(6), 0, 0, 0);
+        locTitleRow.addView(locTitle, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView locSub = txt("Optional · Foreground only", 10.5f, C_MUTED_DARK, false);
+        locTitleRow.addView(locSub);
+        locCard.addView(locTitleRow);
+
         LinearLayout locRow = new LinearLayout(act);
         locRow.setGravity(Gravity.CENTER_VERTICAL);
-        locRow.setPadding(0, dp(10), 0, dp(4));
+        locRow.setPadding(0, dp(6), 0, dp(0));
         LinearLayout locLeft = new LinearLayout(act);
         locLeft.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout lHdr = new LinearLayout(act);
-        lHdr.setGravity(Gravity.CENTER_VERTICAL);
-        lHdr.addView(vecIcon(R.drawable.ic_pin, C_ACCENT_DARK), new LinearLayout.LayoutParams(dp(16), dp(16)));
-        TextView lt = txt("Location", 13.5f, C_INK_DARK, true);
-        lt.setPadding(dp(5), 0, 0, 0);
-        lHdr.addView(lt);
-        locLeft.addView(lHdr);
-        locLeft.addView(txt("Optional · Foreground only", 10.5f, C_MUTED_DARK, false));
-        locStatusTxt = txt("Location: Off", 10.5f, C_ACCENT_DARK, true);
-        locStatusTxt.setPadding(0, dp(2), 0, dp(6));
+        locStatusTxt = txt("Location: Off", 10.8f, C_ACCENT_DARK, true);
+        locStatusTxt.setPadding(0, 0, 0, dp(6));
         locLeft.addView(locStatusTxt);
         LinearLayout lBtns = new LinearLayout(act);
         lBtns.addView(miniBtn("Check", v -> act.checkLocation()), margined(0, 32, 1f, 0, 0, 6, 0));
@@ -959,23 +998,10 @@ final class PerchStudioUi {
         roomIv.setElevation(dp(4));
         if (thumbRoomBmp != null) roomIv.setImageBitmap(thumbRoomBmp);
         locRow.addView(roomIv, new LinearLayout.LayoutParams(dp(118), dp(78)));
-        mainCard.addView(locRow);
+        locCard.addView(locRow);
+        col.addView(locCard, topGap(12));
 
-        // Start / Pause / Fly / Home / Lock row
-        LinearLayout ctrlRow = new LinearLayout(act);
-        ctrlRow.setPadding(0, dp(10), 0, 0);
-        ctrlRow.addView(pillBtn("Start", C_ACCENT, 0xFFFFFFFF, v -> { act.start("happy"); refresh(); }),
-            margined(0, 36, 1f, 0, 0, 6, 0));
-        ctrlRow.addView(pillBtn("Pause", 0xFFEEE8FC, C_ACCENT_DARK, v -> { Main.pause(act); refresh(); }),
-            margined(0, 36, 1f, 0, 0, 6, 0));
-        ctrlRow.addView(miniBtn("Fly!", v -> {
-            if (!p.getBoolean("enabled", false) || !Settings.canDrawOverlays(act)) { Toast.makeText(act, "Tap Start first", Toast.LENGTH_SHORT).show(); return; }
-            act.startForegroundService(new Intent(act, Main.Stage.class).putExtra("cmd", "flyPreview"));
-        }), margined(0, 36, 0.75f, 0, 0, 0, 0));
-        mainCard.addView(ctrlRow);
-        col.addView(mainCard, topGap(12));
-
-        // Try a Pose (3x2 frosted lavender cards matching right mockup!)
+        // Try a Pose (3x2 frosted lavender cards + compact extra row)
         LinearLayout tryCard = frostedCard();
         LinearLayout th = new LinearLayout(act);
         th.setGravity(Gravity.CENTER_VERTICAL);
@@ -1015,19 +1041,65 @@ final class PerchStudioUi {
         tryCard.addView(rMore);
         col.addView(tryCard, topGap(12));
 
-        // Animations Quick Toggles Card (matches bottom of right mockup!)
-        LinearLayout animCard = frostedCard();
-        animCard.addView(txt("Animations & Strip", 14.5f, C_INK_DARK, true));
-        animCard.addView(makeLightToggle("lipSync", "5-vowel mouth lip-sync", true));
-        animCard.addView(makeLightToggle("peek", "Peek hands on keyboard", true));
-        animCard.addView(makeLightToggle("homeTopBand", "Ambient top band on Home", true));
-        animCard.addView(makeLightSlider("x", "Left to right", 4, 100, 0, "%"));
-        animCard.addView(makeLightSlider("size", "Character size", 98, 100, 55, "%"));
-        animCard.addView(makeLightSlider("y", "Top to bottom", 100, 100, 0, "%"));
-        col.addView(animCard, topGap(12));
+        // Top Bar Layout Card (Bleed + Side Left/Right + Border shape)
+        LinearLayout layoutCard = frostedCard();
+        LinearLayout lh = new LinearLayout(act);
+        lh.setGravity(Gravity.CENTER_VERTICAL);
+        lh.addView(vecIcon(R.drawable.ic_gear, C_ACCENT_DARK), new LinearLayout.LayoutParams(dp(16), dp(16)));
+        TextView lt = txt("Top Bar Layout", 15f, C_INK_DARK, true);
+        lt.setPadding(dp(6), 0, 0, 0);
+        lh.addView(lt);
+        layoutCard.addView(lh);
+        TextView lsub = txt("Pick side, pastel bleed & border curve", 10.5f, C_MUTED_DARK, false);
+        lsub.setPadding(0, dp(2), 0, dp(6));
+        layoutCard.addView(lsub);
+        layoutCard.addView(makeLightToggle("seamless", "Translucent pastel bar bleed", true));
+        TextView sLbl = txt("Top bar side", 11.2f, C_MUTED_DARK, true);
+        sLbl.setPadding(0, dp(6), 0, dp(4));
+        layoutCard.addView(sLbl);
+        LinearLayout sBar = new LinearLayout(act);
+        sBar.setBackground(roundBg(0xFFE9DEFB, 14, 0xFFD5C5FA, 1f));
+        sBar.setPadding(dp(3), dp(3), dp(3), dp(3));
+        sidePills.clear();
+        for (String opt : new String[] { "Left", "Right" }) {
+            final boolean isLeft = "Left".equals(opt);
+            TextView spv = txt(opt, 12f, C_MUTED_DARK, true);
+            spv.setGravity(Gravity.CENTER);
+            spv.setOnClickListener(v -> {
+                p.edit().putInt("x", isLeft ? 4 : 96).apply();
+                refreshSidePills();
+                Main.updateStripSlotFromPrefs(act); Main.launch(act, "");
+            });
+            sidePills.add(spv);
+            sBar.addView(spv, new LinearLayout.LayoutParams(0, dp(32), 1f));
+        }
+        layoutCard.addView(sBar);
+        refreshSidePills();
+        TextView bLbl = txt("Border shape", 11.2f, C_MUTED_DARK, true);
+        bLbl.setPadding(0, dp(8), 0, dp(4));
+        layoutCard.addView(bLbl);
+        LinearLayout bBar = new LinearLayout(act);
+        bBar.setBackground(roundBg(0xFFE9DEFB, 14, 0xFFD5C5FA, 1f));
+        bBar.setPadding(dp(3), dp(3), dp(3), dp(3));
+        borderPills.clear();
+        for (String opt : new String[] { "Curved S-Wave", "Straight" }) {
+            final String choice = opt;
+            TextView bp = txt(opt, 12f, C_MUTED_DARK, true);
+            bp.setGravity(Gravity.CENTER);
+            bp.setOnClickListener(v -> {
+                p.edit().putString("borderStyle", choice).apply();
+                Main.notifyWall();
+                refreshBorderPills();
+                Main.updateStripSlotFromPrefs(act); Main.launch(act, "");
+                Toast.makeText(act, "Border shape: " + choice, Toast.LENGTH_SHORT).show();
+            });
+            borderPills.add(bp);
+            bBar.addView(bp, new LinearLayout.LayoutParams(0, dp(32), 1f));
+        }
+        layoutCard.addView(bBar);
+        col.addView(layoutCard, topGap(10));
         return wrap;
     }
-
     private LinearLayout poseGridTile(String label, int iconRes, final String poseId) {
         LinearLayout tile = new LinearLayout(act);
         tile.setOrientation(LinearLayout.VERTICAL);
@@ -1046,54 +1118,54 @@ final class PerchStudioUi {
     // ---------- Screen 3: MORE ----------
     private FrameLayout buildMoreScreen() {
         FrameLayout wrap = new FrameLayout(act);
-        ScrollView sv = new ScrollView(act);
+        moreScroll = new ScrollView(act);
         LinearLayout col = new LinearLayout(act);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setPadding(dp(16), dp(12), dp(16), dp(26));
-        sv.addView(col);
-        wrap.addView(sv, new FrameLayout.LayoutParams(-1, -1));
+        moreScroll.addView(col);
+        wrap.addView(moreScroll, new FrameLayout.LayoutParams(-1, -1));
 
         col.addView(txt("Settings & Customization", 20f, C_INK_LIGHT, true));
-        TextView mSub = txt("100% offline · Zero INTERNET permission", 11.5f, C_MUTED_LIGHT, false);
-        mSub.setPadding(0, dp(2), 0, dp(10));
+        TextView mSub = txt("8 tidy groups · one home for every option · 100% offline", 11.5f, C_MUTED_LIGHT, false);
+        mSub.setPadding(0, dp(2), 0, dp(8));
         col.addView(mSub);
 
-        // Character Customization Card
-        LinearLayout cc = darkCard();
-        cc.addView(txt("CHARACTER CUSTOMIZATION", 11f, C_MUTED_LIGHT, true));
-        LinearLayout charRow = new LinearLayout(act);
-        charRow.setPadding(0, dp(8), 0, dp(8));
-        charRow.addView(makeCharCard(thumbAvaBmp, "Avatar A", "Cardigan", Main.CHARACTERS[1]),
-            margined(0, 80, 1f, 0, 0, 8, 0));
-        charRow.addView(makeCharCard(thumbDefBmp, "Default", "Cream Tee", Main.CHARACTERS[0]),
-            margined(0, 80, 1f, 0, 0, 0, 0));
-        cc.addView(charRow);
+        // Wallpaper persistence banner: ColorOS resets HomeWall to ImageWallpaper after APK updates — one tap to restore.
+        moreWallBanner = makeWallBanner("Live wallpaper off — tap to set Perch Seamless Home");
+        moreWallBanner.setVisibility(Main.isWallActive(act) ? View.GONE : View.VISIBLE);
+        col.addView(moreWallBanner, margined(-1, -2, 0, 0, 0, 0, 8));
 
-        TextView bLbl = txt("Border shape (top bar & Home veil)", 12f, C_MUTED_LIGHT, false);
-        bLbl.setPadding(0, dp(4), 0, dp(5));
-        cc.addView(bLbl);
-        LinearLayout bBar = new LinearLayout(act);
-        bBar.setBackground(roundBg(0xFF1A1230, 14, 0xFF553F87, 1f));
-        bBar.setPadding(dp(3), dp(3), dp(3), dp(3));
-        borderPills.clear();
-        for (String opt : new String[] { "Curved S-Wave", "Straight" }) {
-            final String choice = opt;
-            TextView bp = txt(opt, 12f, C_INK_LIGHT, true);
-            bp.setGravity(Gravity.CENTER);
-            bp.setOnClickListener(v -> {
-                p.edit().putString("borderStyle", choice).apply();
-                Main.notifyWall();
-                refreshBorderPills();
-                Toast.makeText(act, "Border shape: " + choice, Toast.LENGTH_SHORT).show();
+        // 8 grouped cards referenced by the jump-chip row below
+        final LinearLayout[] targets = new LinearLayout[8];
+
+        // Compact jump-chip row — every group one tap away (no endless scrolling!)
+        HorizontalScrollView jumpScroll = new HorizontalScrollView(act);
+        jumpScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout chipRow = new LinearLayout(act);
+        chipRow.setOrientation(LinearLayout.HORIZONTAL);
+        String[] chipNames = { "Character", "Home", "Lockscreen", "Strip & Idle", "Events", "Study", "Privacy", "About" };
+        for (int i = 0; i < chipNames.length; i++) {
+            final int ti = i;
+            TextView chip = txt(chipNames[i] + "  ↓", 11.2f, C_INK_LIGHT, true);
+            chip.setGravity(Gravity.CENTER);
+            chip.setBackground(roundBg(0xFF2E2156, 14, 0xFF6A51A8, 1f));
+            chip.setPadding(dp(11), dp(6), dp(11), dp(6));
+            chip.setOnClickListener(v -> {
+                LinearLayout target = targets[ti];
+                if (target != null && moreScroll != null) {
+                    moreScroll.post(() -> moreScroll.smoothScrollTo(0, Math.max(0, target.getTop() - dp(6))));
+                }
             });
-            borderPills.add(bp);
-            bBar.addView(bp, new LinearLayout.LayoutParams(0, dp(32), 1f));
+            chipRow.addView(chip, margined(0, 30, 0, 0, 0, i < chipNames.length - 1 ? 6 : 0, 0));
         }
-        cc.addView(bBar);
+        jumpScroll.addView(chipRow);
+        col.addView(jumpScroll, margined(-1, 36, 0, 0, 2, 0, 10));
 
+        // 1. Identity & Name
+        LinearLayout cc = darkCard();
+        cc.addView(cardHeader(R.drawable.ic_person, "Your Name", "Used in greetings & lockscreen (switch outfit in Studio or Home)"));
         LinearLayout nRow = new LinearLayout(act);
         nRow.setGravity(Gravity.CENTER_VERTICAL);
-        nRow.setPadding(0, dp(10), 0, dp(4));
         EditText nameEdit = new EditText(act);
         nameEdit.setText(p.getString("lockName", "Friend"));
         nameEdit.setTextColor(C_INK_LIGHT);
@@ -1110,64 +1182,74 @@ final class PerchStudioUi {
             Toast.makeText(act, "Saved name: " + n, Toast.LENGTH_SHORT).show();
         }), new LinearLayout.LayoutParams(dp(74), dp(38)));
         cc.addView(nRow);
+        col.addView(cc, topGap(8));
+        targets[0] = cc;
 
-        LinearLayout wRow = new LinearLayout(act);
-        wRow.setPadding(0, dp(8), 0, 0);
-        wRow.addView(pillBtn("Set Home Wallpaper", C_LAV_SOFT, C_ACCENT_DARK, v -> openWallpaperChooser()),
-            margined(0, 36, 1f, 0, 0, 8, 0));
-        wRow.addView(pillBtn("Sync Lock Wall", 0xFF392964, C_INK_LIGHT, v -> {
-            try { WallpaperManager.getInstance(act).clear(WallpaperManager.FLAG_LOCK); Toast.makeText(act, "Synced lock wallpaper.", Toast.LENGTH_SHORT).show(); }
-            catch (IOException | RuntimeException e) { Toast.makeText(act, "ColorOS kept separate lock wall.", Toast.LENGTH_SHORT).show(); }
-        }), margined(0, 36, 1f, 0, 0, 0, 0));
-        cc.addView(wRow);
-        col.addView(cc, topGap(10));
-
-        LinearLayout ac = darkCard();
-        ac.addView(txt("APPEARANCE & MOTION", 11f, C_MUTED_LIGHT, true));
-        ac.addView(makeDarkToggle("classicCream", "Warm cream strip inside apps", true));
-        ac.addView(makeDarkToggle("seamless", "Translucent pastel bar bleed", true));
-        ac.addView(makeDarkToggle("lounge", "Full-width lounge when idle", true));
-        ac.addView(makeDarkToggle("cornerClock", "Small corner clock · IST", true));
-        ac.addView(makeDarkToggle("homeRotate", "Drag to rotate on Home", true));
-        ac.addView(makeDarkToggle("lockInteractive", "Interactive 3D lockscreen", true));
-        ac.addView(makeDarkToggle("lockBubble", "Greeting bubble on lockscreen", true));
-        ac.addView(makeDarkToggle("idle30fps", "Adaptive 60/30 fps pacing", true));
-        col.addView(ac, topGap(12));
-
-        LinearLayout pc = darkCard();
-        pc.addView(txt("PERMISSIONS & PRIVACY", 11f, C_MUTED_LIGHT, true));
-        overlayBadgeTxt = addPermRow(pc, "Display over other apps", v -> act.start("happy"));
-        wallBadgeTxt = addPermRow(pc, "Live Home Wallpaper", v -> openWallpaperChooser());
-        usageBadgeTxt = addPermRow(pc, "Usage Access (app switch)", v -> {
-            try { act.startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)); } catch (ActivityNotFoundException ignored) {}
+        // 2. Home & Entrances
+        LinearLayout hc = darkCard();
+        hc.addView(cardHeader(R.drawable.ic_wallpaper, "Home & Entrances", "Home drag rotation, app-open spin & sakura petals"));
+        hc.addView(makeDarkToggle("homeRotate", "Drag to rotate on Home", true));
+        hc.addView(sectionLabel("APP OPEN ENTRANCE"));
+        appEntrancePills.clear();
+        addPillGrid(hc, PerchEntranceFx.STYLE_NAMES, appEntrancePills, choice -> {
+            p.edit().putString(PerchEntranceFx.PREF_APP_ENTRANCE, choice).apply();
+            refreshEntrancePills();
+            Toast.makeText(act, "App open entrance: " + choice, Toast.LENGTH_SHORT).show();
         });
-        notifBadgeTxt = addPermRow(pc, "Message / Call access", v -> {
-            p.edit().putBoolean("messages", true).apply();
-            try { act.startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")); } catch (ActivityNotFoundException ignored) {}
-        });
-        typingBadgeTxt = addPermRow(pc, "Typing / A11y (RAM only)", v -> {
-            p.edit().putBoolean("typing", true).apply();
-            try { act.startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); } catch (ActivityNotFoundException ignored) {}
-        });
-        col.addView(pc, topGap(12));
+        hc.addView(makeDarkToggle("entrancePetals", "Sakura petals (wind vortex)", true));
+        col.addView(hc, topGap(10));
+        targets[1] = hc;
 
+        // 3. Lockscreen (dedicated card — separate from App Open entrance!)
+        LinearLayout lc = darkCard();
+        lc.addView(cardHeader(R.drawable.ic_pin, "Lockscreen", "Interactive 3D lockscreen, its own entrance & unlock greeting"));
+        lc.addView(makeDarkToggle("lockInteractive", "Interactive 3D lockscreen", true));
+        lc.addView(makeDarkToggle("lockBubble", "Greeting bubble on lockscreen", true));
+        lc.addView(sectionLabel("LOCKSCREEN ENTRANCE ANIMATION"));
+        lockEntrancePills.clear();
+        addPillGrid(lc, PerchEntranceFx.STYLE_NAMES, lockEntrancePills, choice -> {
+            p.edit().putString(PerchEntranceFx.PREF_LOCK_ENTRANCE, choice).apply();
+            refreshEntrancePills();
+            Toast.makeText(act, "Lockscreen entrance: " + choice, Toast.LENGTH_SHORT).show();
+        });
+        lc.addView(sectionLabel("UNLOCK GREETING POSE"));
+        unlockPosePills.clear();
+        addPillGrid(lc, PerchEntranceFx.UNLOCK_POSE_NAMES, unlockPosePills, choice -> {
+            p.edit().putString(PerchEntranceFx.PREF_UNLOCK_POSE, choice).apply();
+            refreshUnlockPosePills();
+            Toast.makeText(act, "Unlock greeting: " + choice, Toast.LENGTH_SHORT).show();
+        });
+        lc.addView(pillBtn("Preview Lock Animation", C_ACCENT, 0xFFFFFFFF, v -> {
+            try {
+                act.startActivity(new Intent(act, LockScreenActivity.class).putExtra(LockScreenActivity.EXTRA_PREVIEW, true));
+            } catch (RuntimeException e) {
+                Toast.makeText(act, "Could not open preview", Toast.LENGTH_SHORT).show();
+            }
+        }), margined(-1, 38, 0, 0, 8, 0, 2));
+        col.addView(lc, topGap(10));
+        targets[2] = lc;
+
+        // 4. Strip & Idle Behavior (streamlined)
         LinearLayout sc = darkCard();
-        sc.addView(txt("COMPANION & STUDY", 11f, C_MUTED_LIGHT, true));
-        sc.addView(makeDarkToggle("chatter", "Occasional idle comments", true));
-        sc.addView(makeDarkToggle("body", "Occasional full-body poses", true));
-        sc.addView(makeDarkToggle("naps", "Random catnaps", true));
-        sc.addView(makeDarkToggle("breaks", "Long-session break nudges", true));
-        sc.addView(makeDarkSlider("minutes", "Break interval", 30, 90, 5, " min"));
-        sc.addView(makeDarkToggle("calls", "Ringing alerts", true));
-        sc.addView(makeDarkToggle("alarms", "Scheduled alarm reactions", true));
-        sc.addView(makeDarkToggle("messages", "WhatsApp / Telegram awareness", true));
-        sc.addView(makeDarkToggle("typing", "Typing reactions (opt-in)", false));
-        sc.addView(makeDarkToggle("threats", "Threat alerts (kill / storage)", true));
-        sc.addView(makeDarkToggle("apps", "React to app switches", true));
-        sc.addView(makeDarkToggle("sysEvents", "Hermes system event reactions", true));
-        TextView langLbl = txt("Caption language (same lively chatter in both!)", 12f, C_MUTED_LIGHT, false);
-        langLbl.setPadding(0, dp(4), 0, dp(5));
-        sc.addView(langLbl);
+        sc.addView(cardHeader(R.drawable.ic_sparkle, "Idle & Breaks", "Border lounging & break reminders"));
+        sc.addView(makeDarkToggle("lounge", "Lying idle along border when idle", true));
+        sc.addView(makeDarkToggle("breaks", "Break nudges (30 min)", true));
+        col.addView(sc, topGap(10));
+        targets[3] = sc;
+
+        // 5. Smart Reactions & Language (3 clean merged switches + language pill)
+        LinearLayout ec = darkCard();
+        ec.addView(cardHeader(R.drawable.ic_chat, "Reactions & Language", "Apps, system events, keyboard peeking & caption language"));
+        ec.addView(makeGroupToggle("React to apps & notifications",
+            p.getBoolean("apps", true) || p.getBoolean("messages", true),
+            on -> p.edit().putBoolean("apps", on).putBoolean("messages", on).putBoolean("calls", on).putBoolean("alarms", on).apply()));
+        ec.addView(makeGroupToggle("System, battery & mute reactions",
+            p.getBoolean("sysEvents", true) || p.getBoolean("threats", true),
+            on -> p.edit().putBoolean("sysEvents", on).putBoolean("threats", on).apply()));
+        ec.addView(makeGroupToggle("Keyboard peeking & typing",
+            p.getBoolean("peek", true) || p.getBoolean("typing", false),
+            on -> p.edit().putBoolean("peek", on).putBoolean("typing", on).apply()));
+        ec.addView(sectionLabel("CAPTION LANGUAGE (same lively chatter in both!)"));
         LinearLayout lBar = new LinearLayout(act);
         lBar.setBackground(roundBg(0xFF1A1230, 14, 0xFF553F87, 1f));
         lBar.setPadding(dp(3), dp(3), dp(3), dp(3));
@@ -1184,10 +1266,15 @@ final class PerchStudioUi {
             langPills.add(lp);
             lBar.addView(lp, new LinearLayout.LayoutParams(0, dp(32), 1f));
         }
-        sc.addView(lBar, margined(-1, 38, 0, 0, 0, 0, 6));
+        ec.addView(lBar, margined(-1, 38, 0, 0, 2, 0, 2));
         refreshLangPills();
-        sc.addView(makeDarkToggle("college", "Weekdays 7:30 AM college", true));
-        sc.addView(makeDarkToggle("study", "Night study nudges (IST)", true));
+        col.addView(ec, topGap(10));
+        targets[4] = ec;
+
+        // 6. Study Schedule (IST)
+        LinearLayout stc = darkCard();
+        stc.addView(cardHeader(R.drawable.ic_alarm, "Study Schedule (IST)", "Night study nudges"));
+        stc.addView(makeDarkToggle("study", "Night study nudges (IST)", true));
         EditText planEdit = new EditText(act);
         planEdit.setText(p.getString("plan", Main.PLAN));
         planEdit.setTextColor(C_INK_LIGHT);
@@ -1195,27 +1282,131 @@ final class PerchStudioUi {
         planEdit.setMinLines(2);
         planEdit.setBackground(roundBg(0xFF1A1230, 12, 0xFF553F87, 1f));
         planEdit.setPadding(dp(12), dp(8), dp(12), dp(8));
-        sc.addView(planEdit, margined(-1, -2, 0, 0, 8, 0, 6));
-        sc.addView(pillBtn("Save Schedule", C_ACCENT, 0xFFFFFFFF, v -> {
+        stc.addView(planEdit, margined(-1, -2, 0, 0, 6, 0, 6));
+        stc.addView(pillBtn("Save Schedule", C_ACCENT, 0xFFFFFFFF, v -> {
             String val = planEdit.getText().toString().trim();
             try { Rules.study(val, 0); } catch (IllegalArgumentException e) { planEdit.setError("Example: 12345 21:00 23:00 DSA"); return; }
             p.edit().putString("plan", val).apply();
             Main.launch(act, "");
             Toast.makeText(act, "Schedule saved!", Toast.LENGTH_SHORT).show();
         }), new LinearLayout.LayoutParams(-1, dp(36)));
-        col.addView(sc, topGap(12));
+        col.addView(stc, topGap(10));
+        targets[5] = stc;
 
+        // 7. Permissions & Privacy (single consolidated checklist with live badges)
+        LinearLayout pc = darkCard();
+        pc.addView(cardHeader(R.drawable.ic_gear, "Permissions & Privacy", "Consolidated live checklist — nothing ever leaves your phone"));
+        overlayBadgeTxt = addPermRow(pc, "Display over other apps", v -> {
+            try {
+                act.startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + Main.PK)));
+            } catch (ActivityNotFoundException e) {
+                try { act.startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)); }
+                catch (ActivityNotFoundException ignored) {}
+            }
+        });
+        wallBadgeTxt = addPermRow(pc, "Live Home Wallpaper", v -> openWallpaperChooser());
+        usageBadgeTxt = addPermRow(pc, "Usage Access (app switch)", v -> {
+            try { act.startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)); } catch (ActivityNotFoundException ignored) {}
+        });
+        notifBadgeTxt = addPermRow(pc, "Message / Call access", v -> {
+            p.edit().putBoolean("messages", true).apply();
+            try { act.startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")); } catch (ActivityNotFoundException ignored) {}
+        });
+        typingBadgeTxt = addPermRow(pc, "Typing / A11y (RAM only)", v -> {
+            p.edit().putBoolean("typing", true).apply();
+            try { act.startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); } catch (ActivityNotFoundException ignored) {}
+        });
+        col.addView(pc, topGap(10));
+        targets[6] = pc;
+
+        // 8. About
         LinearLayout ab = darkCard();
-        ab.addView(txt("ABOUT PERCH", 11f, C_MUTED_LIGHT, true));
-        ab.addView(txt("Perch v3.15.0  ·  3D Companion Studio", 13.5f, C_INK_LIGHT, true));
+        ab.addView(cardHeader(R.drawable.ic_sparkle, "About Perch", "Your offline 3D Companion Studio"));
+        ab.addView(txt("Perch v3.16.0  ·  3D Companion Studio", 13.5f, C_INK_LIGHT, true));
         ab.addView(txt("100% offline · Zero INTERNET permission · MIT License", 11.2f, C_MUTED_LIGHT, false));
-        col.addView(ab, topGap(12));
+        col.addView(ab, topGap(10));
+        targets[7] = ab;
 
         refreshBorderPills();
-        refreshCharCards();
+        refreshEntrancePills();
+        refreshUnlockPosePills();
         return wrap;
     }
 
+    private LinearLayout cardHeader(int iconRes, String title, String sub) {
+        LinearLayout box = new LinearLayout(act);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(0, 0, 0, dp(4));
+        LinearLayout row = new LinearLayout(act);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.addView(vecIcon(iconRes, 0xFFCBB6FF), new LinearLayout.LayoutParams(dp(17), dp(17)));
+        TextView tv = txt(title, 14f, C_INK_LIGHT, true);
+        tv.setPadding(dp(7), 0, 0, 0);
+        row.addView(tv);
+        box.addView(row);
+        TextView st = txt(sub, 10.4f, C_MUTED_LIGHT, false);
+        st.setPadding(dp(24), dp(2), 0, dp(4));
+        box.addView(st);
+        return box;
+    }
+
+    private TextView sectionLabel(String s) {
+        TextView tv = txt(s, 10.5f, C_MUTED_LIGHT, true);
+        tv.setPadding(0, dp(10), 0, dp(6));
+        return tv;
+    }
+
+    private interface PillPick { void onPick(String choice); }
+
+    private void addPillGrid(LinearLayout parent, String[] options, List<TextView> store, final PillPick pick) {
+        int cols = options.length <= 2 ? Math.max(1, options.length) : 3;
+        for (int start = 0; start < options.length; start += cols) {
+            LinearLayout row = new LinearLayout(act);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            int end = Math.min(options.length, start + cols);
+            for (int i = start; i < end; i++) {
+                final String opt = options[i];
+                TextView tv = txt(opt, 10.6f, C_INK_LIGHT, true);
+                tv.setGravity(Gravity.CENTER);
+                tv.setSingleLine(true);
+                tv.setEllipsize(TextUtils.TruncateAt.END);
+                tv.setPadding(dp(3), 0, dp(3), 0);
+                tv.setBackground(roundBg(0xFF231941, 11, 0xFF5A4494, 1f));
+                tv.setOnClickListener(v -> pick.onPick(opt));
+                store.add(tv);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(32), 1f);
+                lp.rightMargin = (i - start < cols - 1) ? dp(5) : 0;
+                lp.bottomMargin = dp(5);
+                row.addView(tv, lp);
+            }
+            for (int i = end - start; i < cols; i++) {
+                View filler = new View(act);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, 1, 1f);
+                lp.rightMargin = (i < cols - 1) ? dp(5) : 0;
+                row.addView(filler, lp);
+            }
+            parent.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        }
+    }
+
+    private void stylePills(List<TextView> pills, String sel) {
+        for (TextView tv : pills) {
+            boolean on = tv.getText().toString().equals(sel);
+            tv.setBackground(on
+                ? gradBg(0xFF916DFF, 0, C_ACCENT_DARK, 11, GradientDrawable.Orientation.LEFT_RIGHT, 0, 0)
+                : roundBg(0xFF231941, 11, 0xFF5A4494, 1f));
+            tv.setTextColor(on ? 0xFFFFFFFF : C_MUTED_LIGHT);
+        }
+    }
+
+    private void refreshEntrancePills() {
+        stylePills(appEntrancePills, p.getString(PerchEntranceFx.PREF_APP_ENTRANCE, PerchEntranceFx.STYLE_RANDOM));
+        stylePills(lockEntrancePills, p.getString(PerchEntranceFx.PREF_LOCK_ENTRANCE, PerchEntranceFx.STYLE_RANDOM));
+    }
+
+    private void refreshUnlockPosePills() {
+        stylePills(unlockPosePills, p.getString(PerchEntranceFx.PREF_UNLOCK_POSE, PerchEntranceFx.STYLE_RANDOM));
+    }
     private LinearLayout makeCharCard(Bitmap bmp, String name, String sub, final String prefVal) {
         LinearLayout c = new LinearLayout(act);
         c.setGravity(Gravity.CENTER_VERTICAL);
@@ -1254,8 +1445,13 @@ final class PerchStudioUi {
         for (TextView bp : borderPills) {
             boolean sel = cur.equals(bp.getText().toString());
             bp.setBackground(sel ? gradBg(0xFF916DFF, 0, C_ACCENT_DARK, 11, GradientDrawable.Orientation.LEFT_RIGHT, 0, 0) : null);
-            bp.setTextColor(sel ? 0xFFFFFFFF : C_MUTED_LIGHT);
+            bp.setTextColor(sel ? 0xFFFFFFFF : C_MUTED_DARK);
         }
+    }
+
+    private void refreshAvatarThumb() {
+        if (perchAvatarIv == null) return;
+        perchAvatarIv.setImageBitmap(PerchGlScene.CHAR_AVATAR_A.equals(Main.activeCharacterId(act)) ? thumbAvaBmp : thumbDefBmp);
     }
 
     private void refreshLangPills() {
@@ -1266,6 +1462,28 @@ final class PerchStudioUi {
             lp.setBackground(sel ? gradBg(0xFF916DFF, 0, C_ACCENT_DARK, 11, GradientDrawable.Orientation.LEFT_RIGHT, 0, 0) : null);
             lp.setTextColor(sel ? 0xFFFFFFFF : C_MUTED_LIGHT);
         }
+    }
+
+    private void refreshSidePills() {
+        boolean isLeft = p.getInt("x", 4) <= 50;
+        for (TextView sp : sidePills) {
+            boolean sel = (isLeft && "Left".equals(sp.getText().toString()))
+                || (!isLeft && "Right".equals(sp.getText().toString()));
+            sp.setBackground(sel ? gradBg(0xFF916DFF, 0, C_ACCENT_DARK, 11, GradientDrawable.Orientation.LEFT_RIGHT, 0, 0) : null);
+            sp.setTextColor(sel ? 0xFFFFFFFF : C_MUTED_LIGHT);
+        }
+    }
+
+    private Switch makeGroupToggle(String title, boolean initial, final java.util.function.Consumer<Boolean> onToggle) {
+        Switch s = new Switch(act);
+        s.setText(title); s.setTextColor(C_INK_LIGHT); s.setTextSize(13f); s.setMinHeight(dp(42));
+        styleSwitch(s, C_ACCENT, 0xFF4B3D70);
+        s.setChecked(initial);
+        s.setOnCheckedChangeListener((b, v) -> {
+            onToggle.accept(v);
+            Main.updateStripSlotFromPrefs(act); Main.launch(act, ""); Main.notifyWall();
+        });
+        return s;
     }
 
     private TextView addPermRow(LinearLayout parent, String title, View.OnClickListener onClick) {
@@ -1329,8 +1547,14 @@ final class PerchStudioUi {
     }
 
     void switchTab(int tab) {
-        if (tab != TAB_HOME) stopHeroEntrance();
-        curTab = tab;
+        // Perch 3.15: avoid redundant Home re-layout when leaving Home mid-entrance — stop with the NEW tab active.
+        if (tab == curTab && curTab == TAB_HOME && entranceRunning) return;
+        if (tab != TAB_HOME) {
+            curTab = tab;
+            stopHeroEntrance();
+        } else {
+            curTab = tab;
+        }
         for (int i = 0; i < 4; i++) {
             screens[i].setVisibility(i == tab ? View.VISIBLE : View.GONE);
             boolean active = (i == tab);
@@ -1348,6 +1572,20 @@ final class PerchStudioUi {
     }
 
     // ---------- Widget Helpers ----------
+    private View makeWallBanner(String text) {
+        LinearLayout b = new LinearLayout(act);
+        b.setGravity(Gravity.CENTER_VERTICAL);
+        b.setBackground(roundBg(0xF2FFF3D9, 14, 0xFFF0B95E, 1.2f));
+        b.setPadding(dp(10), dp(7), dp(10), dp(7));
+        b.setElevation(dp(3));
+        b.addView(vecIcon(R.drawable.ic_wallpaper, 0xFF7A4B12), new LinearLayout.LayoutParams(dp(16), dp(16)));
+        TextView tv = txt(text + "  ›", 11.2f, 0xFF5B3A12, true);
+        tv.setPadding(dp(7), 0, 0, 0);
+        b.addView(tv, new LinearLayout.LayoutParams(0, -2, 1f));
+        b.setOnClickListener(v -> openWallpaperChooser());
+        return b;
+    }
+
     private LinearLayout frostedCard() {
         LinearLayout c = new LinearLayout(act);
         c.setOrientation(LinearLayout.VERTICAL);
@@ -1516,49 +1754,39 @@ final class PerchStudioUi {
         if (perchGreetTxt != null) perchGreetTxt.setText(String.format(PERCH_GREETS[greetIdx % PERCH_GREETS.length], dn));
         boolean usage = act.getSystemService(AppOpsManager.class)
             .checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), Main.PK) == 0;
+        boolean wall = Main.isWallActive(act);
+        if (homeWallBanner != null) homeWallBanner.setVisibility(wall ? View.GONE : View.VISIBLE);
+        if (moreWallBanner != null) moreWallBanner.setVisibility(wall ? View.GONE : View.VISIBLE);
         setBadge(overlayBadgeTxt, overlay, "Granted", "Needed");
-        setBadge(wallBadgeTxt, Main.isWallActive(act), "Active", "Not set");
+        setBadge(wallBadgeTxt, wall, "Active", "Not set");
         setBadge(usageBadgeTxt, usage, "Granted", "Off");
         setBadge(notifBadgeTxt, Main.notificationAccessEnabled(act), "Granted", "Off");
         setBadge(typingBadgeTxt, Main.typingAccessEnabled(act), "Granted", "Off");
+        refreshAvatarThumb();
         refreshBorderPills();
+        refreshLangPills();
+        refreshEntrancePills();
+        refreshUnlockPosePills();
         refreshCharCards();
         refreshStudioSelection();
     }
 
     void updateLocationText(String msg) { if (locStatusTxt != null) locStatusTxt.setText("Location: " + msg); }
 
-    // ---------- T-Shape Spin Fly-In + Japanese Sakura Wind Vortex ----------
-    private void initSakuraPetals() {
-        long seed = 0x5A1C07A1L;
-        for (int i = 0; i < sakTheta.length; i++) {
-            seed = seed * 6364136223846793005L + 1442695040888963407L;
-            float r0 = ((seed >>> 33) & 0xFFFF) / 65535f;
-            seed = seed * 6364136223846793005L + 1442695040888963407L;
-            float r1 = ((seed >>> 33) & 0xFFFF) / 65535f;
-            seed = seed * 6364136223846793005L + 1442695040888963407L;
-            float r2 = ((seed >>> 33) & 0xFFFF) / 65535f;
-            sakTheta[i] = r0 * 6.2831853f;
-            sakRad[i]   = 0.14f + r1 * 0.34f;
-            sakYOff[i]  = -0.34f + r2 * 0.62f;
-            sakSize[i]  = 8f + r1 * 11f;
-            sakSpd[i]   = 3.4f + r2 * 2.8f;
-            sakSpin[i]  = r0 * 6.2831853f;
-            sakColor[i] = SAKURA_PAL[i % SAKURA_PAL.length];
-            sakIsBlossom[i] = (i % 6 == 0);
-        }
-    }
-
+    // ---------- Shared Entrance FX (PerchEntranceFx): T-Shape Spin Fly-In + petal wind vortex ----------
     private void startHeroEntrance() {
         if (glSlot == null || glScene == null || curTab != TAB_HOME) return;
-        // Pick one of 5 distinct magical entrances (never repeating twice in a row!)
-        int kind = entranceRng.nextInt(5);
-        if (kind == lastEntranceKind) kind = (kind + 1) % 5;
+        if (entranceRunning) return; // rapid double-taps: never restart or re-layout mid-flight
+        int kind = PerchEntranceFx.resolveKind(
+            p.getString(PerchEntranceFx.PREF_APP_ENTRANCE, PerchEntranceFx.STYLE_RANDOM),
+            lastEntranceKind, entranceRng);
+        if (kind < 0) {
+            // Off: calm direct settle to the Home hero framing (no flight, no petals).
+            positionGlSlotForTab(TAB_HOME);
+            return;
+        }
         entranceKind = kind;
         lastEntranceKind = kind;
-
-        int[] pal = (kind == 1) ? STAR_PAL : (kind == 3) ? LAV_PAL : SAKURA_PAL;
-        for (int i = 0; i < sakColor.length; i++) sakColor[i] = pal[i % pal.length];
 
         // Expand glSlot temporarily to full body stage height so flying legs & shoes are NEVER chopped!
         int sh = act.getResources().getDisplayMetrics().heightPixels;
@@ -1574,18 +1802,22 @@ final class PerchStudioUi {
         glSlot.setScaleX(1f);
         glSlot.setScaleY(1f);
 
-        String flyPose = (kind == 0) ? "flyspin"
-            : (kind == 1) ? "fly"
-            : (kind == 2) ? "doublepeace"
-            : (kind == 3) ? "wave"
-            : "wink_waist";
         entranceRunning = true;
         entranceSwitchedPose = false;
         entranceStartMs = SystemClock.uptimeMillis();
-        glScene.setPose(flyPose);
+        glScene.setPose(PerchEntranceFx.flyPoseForKind(kind));
         glScene.setTransform(0.45f, 0.56f, 0.52f, 0f, 1f);
-        if (sakuraBack != null) sakuraBack.setVisibility(View.VISIBLE);
-        if (sakuraFront != null) sakuraFront.setVisibility(View.VISIBLE);
+        glScene.setRotation(0.08f, 0f);
+
+        boolean petals = p.getBoolean(PerchEntranceFx.PREF_PETALS, true);
+        int pal = PerchEntranceFx.paletteForKind(kind);
+        if (petals) {
+            if (sakuraBack != null) sakuraBack.start(entranceStartMs, PerchEntranceFx.ENTRANCE_TOTAL_MS, pal);
+            if (sakuraFront != null) sakuraFront.start(entranceStartMs, PerchEntranceFx.ENTRANCE_TOTAL_MS, pal);
+        } else {
+            if (sakuraBack != null) sakuraBack.stop();
+            if (sakuraFront != null) sakuraFront.stop();
+        }
         glSlot.removeCallbacks(entranceTick);
         glSlot.postOnAnimation(entranceTick);
     }
@@ -1600,8 +1832,8 @@ final class PerchStudioUi {
             glSlot.setScaleX(1f);
             glSlot.setScaleY(1f);
         }
-        if (sakuraBack != null) sakuraBack.setVisibility(View.GONE);
-        if (sakuraFront != null) sakuraFront.setVisibility(View.GONE);
+        if (sakuraBack != null) sakuraBack.stop();
+        if (sakuraFront != null) sakuraFront.stop();
         if (wasRunning && curTab == TAB_HOME) positionGlSlotForTab(TAB_HOME);
     }
 
@@ -1612,35 +1844,35 @@ final class PerchStudioUi {
                 return;
             }
             long el = SystemClock.uptimeMillis() - entranceStartMs;
-            if (el >= ENTRANCE_TOTAL_MS) {
+            if (el >= PerchEntranceFx.ENTRANCE_TOTAL_MS) {
                 stopHeroEntrance();
                 glScene.setRotation(0.08f, 0f);
                 return;
             }
-            if (el <= ENTRANCE_FLIGHT_MS) {
-                float u = Math.min(1f, el / (float) ENTRANCE_FLIGHT_MS);
+            if (el <= PerchEntranceFx.ENTRANCE_FLIGHT_MS) {
+                float u = Math.min(1f, el / (float) PerchEntranceFx.ENTRANCE_FLIGHT_MS);
                 float inv = 1f - u;
                 float ease = 1f - inv * inv * inv;
 
-                // Smooth blend from full-body unclipped flight (u < 0.56) -> lush Home waist-up portrait!
+                // Smooth blend from full-body flight (u < 0.56) -> full-body Home hero framing (ZERO cropped legs!)
                 float settle = u <= 0.56f ? 0f : Math.min(1f, (u - 0.56f) / 0.44f);
                 float sSmooth = settle * settle * (3f - 2f * settle);
                 float aH = Math.max(dp(440), entranceAvailH);
-                float slotH = Math.max(dp(250), aH - dp(250));
-                float endBottomY = (dp(42) + 1.48f * slotH) / aH;
-                float endHeightScale = (1.42f * slotH) / aH;
+                float slotH = Math.max(dp(260), aH - dp(204));
+                float endBottomY = (dp(38) + 0.96f * slotH) / aH;
+                float endHeightScale = (0.90f * slotH) / aH;
 
                 float startX = 0.46f, startBy = 0.58f, startHs = 0.54f, startYaw = (float) (Math.PI * 3.0), bank = 0f;
-                if (entranceKind == 1) { // Corkscrew Star Dive from upper-right
+                if (entranceKind == PerchEntranceFx.KIND_CORKSCREW_STAR) { // Corkscrew Star Dive from upper-right
                     startX = 0.80f; startBy = 0.54f; startHs = 0.48f; startYaw = (float) (Math.PI * 2.0);
                     bank = -0.18f * inv;
-                } else if (entranceKind == 2) { // Double-Peace elastic Drop-In straight from top bar
+                } else if (entranceKind == PerchEntranceFx.KIND_DOUBLE_PEACE_DROP) { // Double-Peace elastic Drop-In straight from top bar
                     startX = 0.44f; startBy = 0.42f; startHs = 0.52f; startYaw = 0f;
                     float bounce = (u > 0.65f) ? (float) Math.sin((u - 0.65f) / 0.35f * Math.PI) * 0.06f : 0f;
                     startBy -= bounce;
-                } else if (entranceKind == 3) { // Ballet 720-degree Pirouette
+                } else if (entranceKind == PerchEntranceFx.KIND_BALLET_PIROUETTE) { // Ballet 720-degree Pirouette
                     startX = 0.44f; startBy = 0.68f; startHs = 0.56f; startYaw = (float) (Math.PI * 4.0);
-                } else if (entranceKind == 4) { // Side-Glide Peek-In from left
+                } else if (entranceKind == PerchEntranceFx.KIND_SIDE_GLIDE) { // Side-Glide Peek-In from left
                     startX = -0.02f; startBy = 0.72f; startHs = 0.56f; startYaw = 0.85f;
                     bank = 0.14f * inv;
                 }
@@ -1665,136 +1897,11 @@ final class PerchStudioUi {
                 }
                 glScene.setRotation(0.08f, 0f);
             }
-            if (sakuraBack != null) sakuraBack.invalidate();
-            if (sakuraFront != null) sakuraFront.invalidate();
+            if (sakuraBack != null && sakuraBack.isRunning()) sakuraBack.invalidate();
+            if (sakuraFront != null && sakuraFront.isRunning()) sakuraFront.invalidate();
             glSlot.postOnAnimation(this);
         }
     };
-
-    private final class SakuraVortexView extends View {
-        private final boolean frontLayer;
-        private final Paint pFill = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint pWind = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Path petalPath = new Path();
-        private final Path windPath = new Path();
-
-        SakuraVortexView(Context c, boolean front) {
-            super(c);
-            this.frontLayer = front;
-            setClickable(false);
-            setFocusable(false);
-            pWind.setStyle(Paint.Style.STROKE);
-            pWind.setStrokeCap(Paint.Cap.ROUND);
-        }
-
-        @Override public boolean onTouchEvent(MotionEvent e) { return false; }
-
-        @Override protected void onDraw(Canvas canvas) {
-            if (!entranceRunning) return;
-            int w = getWidth(), h = getHeight();
-            if (w <= 0 || h <= 0) return;
-            float tSec = (SystemClock.uptimeMillis() - entranceStartMs) * 0.001f;
-            float totalSec = ENTRANCE_TOTAL_MS * 0.001f;
-            float life = Math.min(1f, tSec / totalSec);
-            float env = life < 0.14f ? (life / 0.14f) : (life > 0.68f ? (1f - (life - 0.68f) / 0.32f) : 1f);
-            env = Math.max(0f, Math.min(1f, env));
-            if (env <= 0.01f) return;
-
-            float cx = w * 0.44f;
-            float cy = h * 0.36f;
-
-            // Back-layer luminous sakura wind aura behind her spin
-            if (!frontLayer) {
-                int auraA = (int) (env * (1f - life * 0.55f) * 95f);
-                pFill.setShader(new RadialGradient(cx, cy, w * 0.42f,
-                    (auraA << 24) | 0xFFD6E8, 0x00FFD6E8, Shader.TileMode.CLAMP));
-                canvas.drawCircle(cx, cy, w * 0.42f, pFill);
-                pFill.setShader(null);
-            }
-
-            // Gossamer swirling wind-ribbon arcs circling her body!
-            float windEnv = life < 0.72f ? env * (1f - life * 0.75f) : 0f;
-            if (windEnv > 0.04f) {
-                for (int ri = 0; ri < 3; ri++) {
-                    boolean isFrontArc = (ri % 2 == 0);
-                    if (isFrontArc != frontLayer) continue;
-                    float rx = w * (0.26f + ri * 0.09f + life * 0.16f);
-                    float ry = rx * 0.30f;
-                    float yMid = cy + dp((ri - 1) * 44f - 28f * life);
-                    float ang = tSec * (4.2f - ri * 0.6f) + ri * 2.1f;
-                    float x0 = cx + (float) Math.cos(ang) * rx;
-                    float y0 = yMid + (float) Math.sin(ang) * ry;
-                    float xm = cx + (float) Math.cos(ang + 1.0f) * rx * 1.06f;
-                    float ym = yMid + (float) Math.sin(ang + 1.0f) * ry * 1.06f;
-                    float x1 = cx + (float) Math.cos(ang + 2.0f) * rx;
-                    float y1 = yMid + (float) Math.sin(ang + 2.0f) * ry;
-                    windPath.reset();
-                    windPath.moveTo(x0, y0);
-                    windPath.quadTo(xm, ym, x1, y1);
-                    pWind.setStrokeWidth(dp(2.6f - ri * 0.4f));
-                    int wa = (int) (windEnv * (155 - ri * 25));
-                    pWind.setColor((wa << 24) | (ri == 1 ? 0xFFFFFF : 0xFFE0EE));
-                    canvas.drawPath(windPath, pWind);
-                }
-            }
-
-            // Sculpted notched pink Japanese sakura petals & 5-petal blossoms in 3D helical wind vortex!
-            for (int i = 0; i < sakTheta.length; i++) {
-                float theta = sakTheta[i] + tSec * sakSpd[i] * (1f - 0.32f * life);
-                float depth = (float) Math.sin(theta);
-                boolean isFront = depth >= 0f;
-                if (isFront != frontLayer) continue;
-
-                float spread = 1f + life * 0.85f;
-                float r = w * sakRad[i] * spread;
-                float px = cx + (float) Math.cos(theta) * r;
-                float py = cy + h * sakYOff[i] * (0.65f + 0.45f * life)
-                    + depth * dp(32f)
-                    + (float) Math.sin(tSec * 3.1f + sakSpin[i]) * dp(12f)
-                    + (life * life * dp(58f));
-
-                float depthScale = isFront ? (0.95f + depth * 0.30f) : (0.68f + depth * 0.16f);
-                float sz = dp(sakSize[i]) * depthScale * (1f - life * 0.15f);
-                int pa = (int) (env * (isFront ? 240f : 165f));
-                pFill.setColor((pa << 24) | (sakColor[i] & 0x00FFFFFF));
-
-                canvas.save();
-                canvas.translate(px, py);
-                canvas.rotate((float) Math.toDegrees(sakSpin[i] + tSec * 3.6f * (i % 2 == 0 ? 1f : -1f)));
-                float tumble = 0.42f + 0.58f * Math.abs((float) Math.cos(tSec * 4.5f + sakSpin[i]));
-                canvas.scale(tumble, 1f);
-
-                if (sakIsBlossom[i]) {
-                    drawSinglePetal(sz * 0.62f);
-                    for (int k = 0; k < 5; k++) {
-                        canvas.save();
-                        canvas.rotate(k * 72f);
-                        canvas.translate(0f, -sz * 0.42f);
-                        canvas.drawPath(petalPath, pFill);
-                        canvas.restore();
-                    }
-                    pFill.setColor((pa << 24) | 0xFFE599);
-                    canvas.drawCircle(0f, 0f, Math.max(1.5f, sz * 0.15f), pFill);
-                } else {
-                    drawSinglePetal(sz);
-                    canvas.drawPath(petalPath, pFill);
-                }
-                canvas.restore();
-            }
-        }
-
-        private void drawSinglePetal(float s) {
-            // Classic Japanese sakura petal silhouette: tapered base + soft rounded heart-notched tip!
-            petalPath.reset();
-            petalPath.moveTo(0f, s * 0.55f);
-            petalPath.cubicTo(-s * 0.62f, s * 0.18f, -s * 0.52f, -s * 0.55f, -s * 0.14f, -s * 0.62f);
-            petalPath.lineTo(0f, -s * 0.36f);
-            petalPath.lineTo(s * 0.14f, -s * 0.62f);
-            petalPath.cubicTo(s * 0.52f, -s * 0.55f, s * 0.62f, s * 0.18f, 0f, s * 0.55f);
-            petalPath.close();
-        }
-    }
-
     void onResume() {
         if (curTab == TAB_HOME || curTab == TAB_STUDIO) { glActive = true; if (glHost != null) glHost.resume(); }
         if (entranceArmed && curTab == TAB_HOME && root != null) {
