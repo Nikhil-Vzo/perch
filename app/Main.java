@@ -46,6 +46,7 @@ public class Main extends Activity {
  static volatile long liveStarted = 0, liveJumpAt = 0, liveEnterAt = 0;
  static volatile boolean livePlugged = false, liveWallVisible = false, liveKeyguard = false, livePaused = false;
  static volatile boolean liveLockActivityVisible = false;
+ static volatile boolean livePerchAppVisible = false;
  static volatile boolean liveDrawerOpen = false;
  static volatile boolean liveFlyOverlayActive = false;
  static volatile float liveFlyStripAlpha = 1f;
@@ -427,6 +428,9 @@ public class Main extends Activity {
  };
 
  protected void onPause() {
+  livePerchAppVisible = false;
+  Stage stClose = stageInstance;
+  if (stClose != null) stClose.onPerchAppVisibilityChanged(false);
   uiHandler.removeCallbacks(statusCheck);
   if (studioUi != null) studioUi.onPause();
   super.onPause();
@@ -435,6 +439,9 @@ public class Main extends Activity {
 
  protected void onResume() {
   super.onResume();
+  livePerchAppVisible = true;
+  Stage stOpen = stageInstance;
+  if (stOpen != null) stOpen.onPerchAppVisibilityChanged(true);
   if (serviceState.equals("Stopped")) launch(this, "");
   long t = SystemClock.elapsedRealtime();
   if (serviceState.equals("Running") && t - lastOpenCmd > 90000) { lastOpenCmd = t; hint(this, "open"); }
@@ -632,7 +639,7 @@ public class Main extends Activity {
   boolean drawerClosePending = false;
 
   long last, until, nextFun, nextBlink, session, nextBreak;
-  boolean visible, boot, wasOn, panelHiddenForHome = false;
+  boolean visible, boot, wasOn, panelHiddenForHome = false, panelHiddenForApp = false;
   long lastMinute = -1, started;
   String current = "", pose = "idle", text = "";
   long nextAlarm, alarmUntil, priorityUntil, peekAfter, nextStudy, lastActiveAt = 0, enterAnimAt = 0;
@@ -1082,6 +1089,37 @@ public class Main extends Activity {
    });
   }
 
+  void onPerchAppVisibilityChanged(final boolean appVis) {
+   handler.post(() -> {
+    if (!visible || stripRoot == null) return;
+    panelHiddenForApp = appVis;
+    if (appVis) {
+     stopFly();
+     lounging = false;
+     // Empty the top bar (no duplicate character & no dialogue bubble!) while keeping the soft lavender sky mask.
+     if (stripGl != null) { stripGl.setActive(false); stripGl.setVisibility(View.INVISIBLE); }
+     if (panel != null) panel.setVisibility(View.INVISIBLE);
+     if (stripBg != null && !panelHiddenForHome) { stripBg.setVisibility(View.VISIBLE); stripBg.invalidate(); }
+    } else {
+     // App closed: fly her back up to her top bar perch if not locked or on Home wallpaper!
+     if (!liveLockActivityVisible && !(liveWallVisible && !liveDrawerOpen) && !panelHiddenForHome) {
+      if (panel != null) panel.setVisibility(View.VISIBLE);
+      if (stripGl != null) { stripGl.setVisibility(View.VISIBLE); stripGl.setActive(false); }
+      startFlyToTop();
+      handler.postDelayed(() -> {
+       if (!panelHiddenForApp && !panelHiddenForHome && stripGl != null) {
+        stripGl.setVisibility(View.VISIBLE);
+        stripGl.setActive(!keyboard && !kbdFlyDown && !kbdFlyUp);
+       }
+      }, 820L);
+     } else {
+      if (panel != null) panel.setVisibility(View.VISIBLE);
+      if (stripGl != null) { stripGl.setVisibility(View.VISIBLE); stripGl.setActive(!panelHiddenForHome && !keyboard && !kbdFlyDown && !kbdFlyUp); }
+     }
+    }
+   });
+  }
+
   void applyPanelVisibilityForState(Rules.PerchState s) {
    if (!visible || stripRoot == null) return;
    boolean hideForLock = liveLockActivityVisible;
@@ -1090,10 +1128,15 @@ public class Main extends Activity {
    if (shouldHide != panelHiddenForHome) {
     panelHiddenForHome = shouldHide;
     stripRoot.setVisibility(shouldHide ? View.INVISIBLE : View.VISIBLE);
-    if (stripGl != null) stripGl.setActive(!shouldHide && !keyboard && !kbdFlyDown && !kbdFlyUp);
+    boolean showCompanion = !shouldHide && !panelHiddenForApp;
+    if (panel != null) panel.setVisibility(showCompanion ? View.VISIBLE : View.INVISIBLE);
+    if (stripGl != null) {
+     stripGl.setVisibility(showCompanion ? View.VISIBLE : View.INVISIBLE);
+     stripGl.setActive(showCompanion && !keyboard && !kbdFlyDown && !kbdFlyUp);
+    }
     if (!shouldHide) {
      if (stripBg != null) stripBg.invalidate();
-     if (panel != null) panel.invalidate();
+     if (panel != null && showCompanion) panel.invalidate();
     }
    }
   }
@@ -1480,6 +1523,14 @@ public class Main extends Activity {
      synchronized (SM_LOCK) {
       stateMachine.syncPowerAndLock(true, false, getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT);
      }
+     if (!livePerchAppVisible && !ringing) {
+      String[] wPoses = { "doublepeace", "wave", "happy", "wink_waist", "peace" };
+      String[] wCaps = p.getBoolean("hinglish", false)
+       ? new String[] { "Waapas aa gaye!", "Chalo kuch mast karte hain!", "Miss kiya mujhe?", "Ready ho?", "Hey! Welcome back!" }
+       : new String[] { "Welcome back!", "Ooh, you're back!", "Ready for something fun?", "Missed me?", "Hi! Let's go!" };
+      int wi = random.nextInt(wPoses.length);
+      show(wPoses[wi], wCaps[wi], 4200);
+     }
      startFastWatcher();
      wake();
      return;
@@ -1713,7 +1764,15 @@ public class Main extends Activity {
    liveFlyStripAlpha = 1f;
    if (stripRoot != null) stripRoot.setAlpha(1f);
    if (stripBg != null && !panelHiddenForHome) stripBg.invalidate();
-   if (panel != null && !panelHiddenForHome) panel.invalidate();
+   boolean showCompanion = !panelHiddenForHome && !panelHiddenForApp;
+   if (panel != null) {
+    panel.setVisibility(showCompanion ? View.VISIBLE : View.INVISIBLE);
+    if (showCompanion) panel.invalidate();
+   }
+   if (stripGl != null) {
+    stripGl.setVisibility(showCompanion ? View.VISIBLE : View.INVISIBLE);
+    stripGl.setActive(showCompanion && !keyboard && !kbdFlyDown && !kbdFlyUp);
+   }
   }
 
   void stopFly() {
@@ -2284,7 +2343,7 @@ public class Main extends Activity {
    }
 
    protected void onDraw(Canvas c) {
-    if (panelHiddenForHome) return;
+    if (panelHiddenForHome || panelHiddenForApp) return;
     int w = getWidth(), winH = getHeight();
     int h = Math.min(winH, 200);
     long ms = System.currentTimeMillis();

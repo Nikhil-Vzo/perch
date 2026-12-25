@@ -154,6 +154,10 @@ final class PerchStudioUi {
     private boolean entranceRunning = false;
     private long entranceStartMs = 0L;
     private boolean entranceSwitchedPose = false;
+    private int entranceKind = 0;
+    private int lastEntranceKind = -1;
+    private int entranceAvailH = 0;
+    private final java.util.Random entranceRng = new java.util.Random();
     private final float[] sakTheta = new float[40];
     private final float[] sakRad   = new float[40];
     private final float[] sakYOff  = new float[40];
@@ -163,8 +167,10 @@ final class PerchStudioUi {
     private final int[]   sakColor = new int[40];
     private final boolean[] sakIsBlossom = new boolean[40];
     private static final int[] SAKURA_PAL = { 0xFFFFF0F6, 0xFFFFD4E6, 0xFFFFB5D3, 0xFFFF96C0, 0xFFF7BCE0 };
-    private static final long ENTRANCE_FLIGHT_MS = 1280L;
-    private static final long ENTRANCE_TOTAL_MS  = 2150L;
+    private static final int[] STAR_PAL   = { 0xFFFFF4DC, 0xFFFFD5E5, 0xFFFFE6A8, 0xFFFFB7D5, 0xFFF8D0FF };
+    private static final int[] LAV_PAL    = { 0xFFF5ECFF, 0xFFE3C8FF, 0xFFFFCBE5, 0xFFCDB4FF, 0xFFFFDDF0 };
+    private static final long ENTRANCE_FLIGHT_MS = 1320L;
+    private static final long ENTRANCE_TOTAL_MS  = 2200L;
 
     private static final class TileRef {
         final String label;
@@ -435,6 +441,7 @@ final class PerchStudioUi {
         tb.setOrientation(LinearLayout.VERTICAL);
         homeNameTxt = txt(displayName().toUpperCase(), 20, C_INK_LIGHT, true);
         homeNameTxt.setLetterSpacing(0.08f);
+        homeNameTxt.setOnClickListener(v -> startHeroEntrance());
         tb.addView(homeNameTxt);
         tb.addView(txt("Your 3D Companion", 11f, C_MUTED_LIGHT, false));
         hdr.addView(tb, new LinearLayout.LayoutParams(0, -2, 1f));
@@ -1179,7 +1186,7 @@ final class PerchStudioUi {
 
         LinearLayout ab = darkCard();
         ab.addView(txt("ABOUT PERCH", 11f, C_MUTED_LIGHT, true));
-        ab.addView(txt("Perch v3.13.0  ·  3D Companion Studio", 13.5f, C_INK_LIGHT, true));
+        ab.addView(txt("Perch v3.14.0  ·  3D Companion Studio", 13.5f, C_INK_LIGHT, true));
         ab.addView(txt("100% offline · Zero INTERNET permission · MIT License", 11.2f, C_MUTED_LIGHT, false));
         col.addView(ab, topGap(12));
 
@@ -1513,15 +1520,39 @@ final class PerchStudioUi {
 
     private void startHeroEntrance() {
         if (glSlot == null || glScene == null || curTab != TAB_HOME) return;
+        // Pick one of 5 distinct magical entrances (never repeating twice in a row!)
+        int kind = entranceRng.nextInt(5);
+        if (kind == lastEntranceKind) kind = (kind + 1) % 5;
+        entranceKind = kind;
+        lastEntranceKind = kind;
+
+        int[] pal = (kind == 1) ? STAR_PAL : (kind == 3) ? LAV_PAL : SAKURA_PAL;
+        for (int i = 0; i < sakColor.length; i++) sakColor[i] = pal[i % pal.length];
+
+        // Expand glSlot temporarily to full body stage height so flying legs & shoes are NEVER chopped!
+        int sh = act.getResources().getDisplayMetrics().heightPixels;
+        entranceAvailH = root.getHeight() > dp(300) ? root.getHeight() - dp(62) : Math.max(dp(440), sh - dp(100) - dp(62));
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) glSlot.getLayoutParams();
+        lp.width = ViewGroup.LayoutParams.MATCH_PARENT;
+        lp.height = entranceAvailH;
+        lp.topMargin = 0;
+        lp.leftMargin = 0; lp.rightMargin = 0;
+        glSlot.setLayoutParams(lp);
+        glSlot.setTranslationX(0f);
+        glSlot.setTranslationY(0f);
+        glSlot.setScaleX(1f);
+        glSlot.setScaleY(1f);
+
+        String flyPose = (kind == 0) ? "flyspin"
+            : (kind == 1) ? "fly"
+            : (kind == 2) ? "doublepeace"
+            : (kind == 3) ? "wave"
+            : "wink_waist";
         entranceRunning = true;
         entranceSwitchedPose = false;
         entranceStartMs = SystemClock.uptimeMillis();
-        glScene.setPose("flyspin");
-        glScene.setRotation(0.08f + (float) (Math.PI * 3.0), 0f);
-        glSlot.setTranslationX(-dp(52));
-        glSlot.setTranslationY(-dp(130));
-        glSlot.setScaleX(0.46f);
-        glSlot.setScaleY(0.46f);
+        glScene.setPose(flyPose);
+        glScene.setTransform(0.45f, 0.56f, 0.52f, 0f, 1f);
         if (sakuraBack != null) sakuraBack.setVisibility(View.VISIBLE);
         if (sakuraFront != null) sakuraFront.setVisibility(View.VISIBLE);
         glSlot.removeCallbacks(entranceTick);
@@ -1529,6 +1560,7 @@ final class PerchStudioUi {
     }
 
     private void stopHeroEntrance() {
+        boolean wasRunning = entranceRunning;
         entranceRunning = false;
         if (glSlot != null) {
             glSlot.removeCallbacks(entranceTick);
@@ -1539,6 +1571,7 @@ final class PerchStudioUi {
         }
         if (sakuraBack != null) sakuraBack.setVisibility(View.GONE);
         if (sakuraFront != null) sakuraFront.setVisibility(View.GONE);
+        if (wasRunning && curTab == TAB_HOME) positionGlSlotForTab(TAB_HOME);
     }
 
     private final Runnable entranceTick = new Runnable() {
@@ -1557,32 +1590,49 @@ final class PerchStudioUi {
                 float u = Math.min(1f, el / (float) ENTRANCE_FLIGHT_MS);
                 float inv = 1f - u;
                 float ease = 1f - inv * inv * inv;
-                // Silky overshoot landing scale (0.46 -> 1.05 -> 1.00)
-                float bounce = (u > 0.72f) ? (float) Math.sin((u - 0.72f) / 0.28f * Math.PI) * 0.045f : 0f;
-                float sc = 0.46f + 0.54f * ease + bounce;
-                glSlot.setScaleX(sc);
-                glSlot.setScaleY(sc);
-                glSlot.setTranslationX(-dp(52) * (1f - ease));
-                glSlot.setTranslationY(-dp(130) * (1f - ease) - dp(10) * bounce * 8f);
-                // Smooth decelerating 540-degree 3D T-Shape spin!
-                float spinLeft = (float) Math.pow(inv, 1.85) * (float) (Math.PI * 3.0);
-                glScene.setRotation(0.08f + spinLeft, -0.08f * (1f - ease));
-                if (!entranceSwitchedPose && u >= 0.66f) {
+
+                // Smooth blend from full-body unclipped flight (u < 0.56) -> lush Home waist-up portrait!
+                float settle = u <= 0.56f ? 0f : Math.min(1f, (u - 0.56f) / 0.44f);
+                float sSmooth = settle * settle * (3f - 2f * settle);
+                float aH = Math.max(dp(440), entranceAvailH);
+                float slotH = Math.max(dp(250), aH - dp(250));
+                float endBottomY = (dp(42) + 1.48f * slotH) / aH;
+                float endHeightScale = (1.42f * slotH) / aH;
+
+                float startX = 0.46f, startBy = 0.58f, startHs = 0.54f, startYaw = (float) (Math.PI * 3.0), bank = 0f;
+                if (entranceKind == 1) { // Corkscrew Star Dive from upper-right
+                    startX = 0.80f; startBy = 0.54f; startHs = 0.48f; startYaw = (float) (Math.PI * 2.0);
+                    bank = -0.18f * inv;
+                } else if (entranceKind == 2) { // Double-Peace elastic Drop-In straight from top bar
+                    startX = 0.44f; startBy = 0.42f; startHs = 0.52f; startYaw = 0f;
+                    float bounce = (u > 0.65f) ? (float) Math.sin((u - 0.65f) / 0.35f * Math.PI) * 0.06f : 0f;
+                    startBy -= bounce;
+                } else if (entranceKind == 3) { // Ballet 720-degree Pirouette
+                    startX = 0.44f; startBy = 0.68f; startHs = 0.56f; startYaw = (float) (Math.PI * 4.0);
+                } else if (entranceKind == 4) { // Side-Glide Peek-In from left
+                    startX = -0.02f; startBy = 0.72f; startHs = 0.56f; startYaw = 0.85f;
+                    bank = 0.14f * inv;
+                }
+
+                float cx = (startX + (0.42f - startX) * ease);
+                float by = (startBy + (0.74f - startBy) * ease) * (1f - sSmooth) + endBottomY * sSmooth;
+                float hs = (startHs + (0.64f - startHs) * ease) * (1f - sSmooth) + endHeightScale * sSmooth;
+                glScene.setTransform(cx, by, hs, bank, 1f);
+
+                float spinLeft = (float) Math.pow(inv, 1.85) * startYaw;
+                glScene.setRotation(0.08f + spinLeft, -0.06f * inv);
+                if (!entranceSwitchedPose && u >= 0.64f) {
                     entranceSwitchedPose = true;
                     glScene.setPose(poseIdForLabel(HERO_POSES[heroPoseIdx]));
                     glScene.triggerTapReaction();
                     glScene.triggerBlink();
                 }
             } else {
-                glSlot.setTranslationX(0f);
-                glSlot.setTranslationY(0f);
-                glSlot.setScaleX(1f);
-                glSlot.setScaleY(1f);
                 if (!entranceSwitchedPose) {
                     entranceSwitchedPose = true;
                     glScene.setPose(poseIdForLabel(HERO_POSES[heroPoseIdx]));
-                    glScene.setRotation(0.08f, 0f);
                 }
+                glScene.setRotation(0.08f, 0f);
             }
             if (sakuraBack != null) sakuraBack.invalidate();
             if (sakuraFront != null) sakuraFront.invalidate();
