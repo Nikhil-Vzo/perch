@@ -1,5 +1,9 @@
 # Changelog
 
+## v3.10.2 (2026-12-25) — Non-Crossing Clap & Stabilized Upright Walk
+- **Fixed crossing hands in `Clap` (`render-3d/bake-vrma.mjs`, `assets/anims/clap.p3a`):** Added an FK-driven minimum wrist-gap solver evaluated against the wider-armed `AvatarSample A` rig (`+Y`/`-Y` upper-arm opening in front of the chest). Eliminated hand overlap on both characters (`avatar_a`: `-0.154 m` → **`+0.085 m`**, `perch`: `-0.055 m` → **`+0.165 m`**, `minZ = +0.002 m`).
+- **Stabilized upper-body sway in `Walk` (`render-3d/bake-vrma.mjs`, `assets/anims/walk.p3a`):** Kept waist/hips/legs fluid (`hips = 0.35`, `spine = 0.25`) while damping excess catwalk roll & sway across `chest`/`upperChest`/`neck`/`head` (`0.12` / `0.06`). Head lateral sway cut nearly in half (`7.6 cm` → **`4.1 cm`**), head tilt held within **`[-2.8°..+1.4°]`**.
+
 ## v3.10.1 (2026-12-25) — Straight-Wrist Anatomy Fix, Forward Typing Hands, Clean Walk & Border Shape Setting
 - **Fixed backward `typing` & `kbd_peek` hands (`PerchGlRig.java`):** Replaced Euler hand angles that pointed fingers backward (`-Z`) and flipped palms upward with anatomically verified quaternion chains (**palms DOWN `-Y`, fingers FORWARD `+Z`, thumbs INWARD**, `H_twist = 0°–1°`). Fixed keystroke press axis from sideways Z-roll to true downward **`+X` pitch** and raised `kbd_peek` wrists (`y = 1.38 m`) so all 10 solid fingers rest directly on Gboard's toolbar bezel.
 - **Fixed twisted `Double Peace` wrists (`PerchGlRig.java`):** Shifted the palm-forward rotation cleanly into natural shoulder roll + forearm supination instead of cranking the wrists (`79°/67°` → **`10°`**, `H_twist = 3°`), keeping upright V-signs right beside her cheeks.

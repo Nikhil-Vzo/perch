@@ -519,7 +519,7 @@ public class Main extends Activity {
   toggle("lockBubble", "Greeting bubble on lockscreen", true);
   toggle("homeTopBand", "Ambient top band on Home (fills notch area)", true);
   picker("borderStyle", "Border shape (top bar & Home veil)", new String[] { "Curved S-Wave", "Straight" }, "Curved S-Wave");
-  label("Pose & Animation Studio (3.10.1)", 20);
+  label("Pose & Animation Studio (3.10.2)", 20);
   picker("character", "3D Character", CHARACTERS, CHARACTERS[0]);
   picker("homePose", "Home & Lock position / dance", HOME_POSES, "Auto");
   picker("animCharging", "Animation while charging", EVENT_POSES, "Happy");

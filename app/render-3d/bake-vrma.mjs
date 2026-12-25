@@ -46,11 +46,11 @@ const P3D_PARENTS = [
 const CLIPS = [
   { name: 'rumba',      file: 'rumbaDancing.vrma',   inPlaceX: false, inPlaceZ: true,  scaleXZ: 0.72, wristKeep: 0.30, maxWristDeg: 22 },
   { name: 'hiphop',     file: 'hipHopDancing.vrma',  inPlaceX: false, inPlaceZ: true,  scaleXZ: 0.75, wristKeep: 0.30, maxWristDeg: 22, armOutPad: 0.09 },
-  { name: 'walk',       file: 'catwalkWalking.vrma', inPlaceX: true,  inPlaceZ: true,  scaleXZ: 0.45, stripLinearZ: true, wristKeep: 0.0, maxWristDeg: 0, hipCrossLimit: 0.025 },
+  { name: 'walk',       file: 'catwalkWalking.vrma', inPlaceX: true,  inPlaceZ: true,  scaleXZ: 0.45, stripLinearZ: true, wristKeep: 0.0, maxWristDeg: 0, hipCrossLimit: 0.025, stabilizeWalk: true },
   { name: 'wave',       file: 'waving.vrma',         inPlaceX: true,  inPlaceZ: true,  scaleXZ: 0.50, wristKeep: 0.35, maxWristDeg: 24 },
   { name: 'happy_idle', file: 'happyIdle.vrma',      inPlaceX: true,  inPlaceZ: true,  scaleXZ: 0.65, wristKeep: 0.35, maxWristDeg: 22 },
   { name: 'thinking',   file: 'mit_Thinking.vrma',   inPlaceX: true,  inPlaceZ: true,  scaleXZ: 0.60, wristKeep: 0.55, maxWristDeg: 28 },
-  { name: 'clap',       file: 'mit_Clapping.vrma',   inPlaceX: true,  inPlaceZ: true,  scaleXZ: 0.60, wristKeep: 0.55, maxWristDeg: 28 },
+  { name: 'clap',       file: 'mit_Clapping.vrma',   inPlaceX: true,  inPlaceZ: true,  scaleXZ: 0.60, wristKeep: 0.55, maxWristDeg: 28, minHandGap: 0.085 },
   { name: 'relax',      file: 'mit_Relax.vrma',      inPlaceX: true,  inPlaceZ: true,  scaleXZ: 0.60, wristKeep: 0.55, maxWristDeg: 28 },
 ]
 
@@ -120,34 +120,28 @@ function loadP3dRestPositions(p3dPath) {
 }
 
 const PERCH_REST = loadP3dRestPositions(resolve('seamless-work/assets/perch3d/perch.p3d'))
+const AVATAR_A_REST = loadP3dRestPositions(resolve('seamless-work/assets/perch3d/avatar_a.p3d'))
 const PERCH_HIPS_Y = PERCH_REST[0][1]
 const PERCH_FOOT_Y = Math.min(PERCH_REST[16][1], PERCH_REST[20][1])
 
-function evalPerchFK(localQs, hipsD) {
+function evalRigFK(restPos, localQs, hipsD) {
   const wq = new Array(24)
   const wp = new Array(24)
   for (let i = 0; i < 24; i++) {
     const p = P3D_PARENTS[i]
     if (p < 0) {
       wq[i] = localQs[i]
-      wp[i] = [
-        PERCH_REST[i][0] + hipsD[0],
-        PERCH_REST[i][1] + hipsD[1],
-        PERCH_REST[i][2] + hipsD[2],
-      ]
+      wp[i] = [restPos[i][0] + hipsD[0], restPos[i][1] + hipsD[1], restPos[i][2] + hipsD[2]]
     } else {
       wq[i] = qMul(wq[p], localQs[i])
-      const d = [
-        PERCH_REST[i][0] - PERCH_REST[p][0],
-        PERCH_REST[i][1] - PERCH_REST[p][1],
-        PERCH_REST[i][2] - PERCH_REST[p][2],
-      ]
+      const d = [restPos[i][0] - restPos[p][0], restPos[i][1] - restPos[p][1], restPos[i][2] - restPos[p][2]]
       const r = rotVec(wq[p], d)
       wp[i] = [wp[p][0] + r[0], wp[p][1] + r[1], wp[p][2] + r[2]]
     }
   }
   return { wq, wp }
 }
+function evalPerchFK(localQs, hipsD) { return evalRigFK(PERCH_REST, localQs, hipsD) }
 
 // ---------- Parse GLB or plain JSON glTF VRMA ----------
 function parseVrma(filePath) {
@@ -332,11 +326,47 @@ function bakeClip(spec) {
           qVrm = qNorm(qMul([0, 0, Math.sin(hc), Math.cos(hc)], qVrm))
         }
       }
+      // Stabilize catwalk upper-body sway so she walks tall & straight while waist/hips/legs stay fluid!
+      if (spec.stabilizeWalk) {
+        if (qVrm[3] < 0) qVrm = [-qVrm[0], -qVrm[1], -qVrm[2], -qVrm[3]]
+        if (bi === 0) {
+          // Hips: keep gentle natural waist sway & step rotation, tame extreme catwalk hip pop
+          qVrm = qSlerp([0, 0, 0, 1], qVrm, 0.35)
+        } else if (bi >= 1 && bi <= 5) {
+          // Spine/chest/upperChest/neck/head: keep upright & poised (no swaying like a tree branch!)
+          const keep = bi === 1 ? 0.25 : (bi === 2 || bi === 3 ? 0.12 : 0.06)
+          qVrm = qSlerp([0, 0, 0, 1], qVrm, keep)
+        }
+      }
       // Ensure hemisphere continuity across frames for glitch-free NLERP on device
       if (prevQuats && qDot(prevQuats[bi], qVrm) < 0) {
         qVrm = [-qVrm[0], -qVrm[1], -qVrm[2], -qVrm[3]]
       }
       localQs[bi] = qVrm
+    }
+    // Prevent clapping hands from ever crossing/passing through on BOTH perch.p3d and wider avatar_a.p3d!
+    if (spec.minHandGap) {
+      const targetGap = spec.minHandGap
+      for (let it = 0; it < 20; it++) {
+        const fka = evalRigFK(AVATAR_A_REST, localQs, [0, 0, 0])
+        const gap = fka.wp[9][0] - fka.wp[13][0]
+        if (gap >= targetGap) break
+        const need = Math.min(0.18, (targetGap - gap) * 1.45)
+        // Open upper arms horizontally around world Y (+Y rotates +Z -> +X on left arm, -Y rotates +Z -> -X on right arm!)
+        const hL = need * 0.5, hR = -need * 0.5
+        const qOpenL = [0, Math.sin(hL), 0, Math.cos(hL)]
+        const qOpenR = [0, Math.sin(hR), 0, Math.cos(hR)]
+        localQs[7] = qNorm(qMul(qOpenL, localQs[7]))
+        localQs[11] = qNorm(qMul(qOpenR, localQs[11]))
+      }
+      // Re-enforce hemisphere continuity after arm correction
+      if (prevQuats) {
+        for (const bi of [7, 11]) {
+          if (qDot(prevQuats[bi], localQs[bi]) < 0) {
+            localQs[bi] = [-localQs[bi][0], -localQs[bi][1], -localQs[bi][2], -localQs[bi][3]]
+          }
+        }
+      }
     }
     prevQuats = localQs
     framesQ.push(localQs)
