@@ -46,7 +46,6 @@ const P3D_PARENTS = [
 const CLIPS = [
   { name: 'rumba',      file: 'rumbaDancing.vrma',   inPlaceX: false, inPlaceZ: true,  scaleXZ: 0.72, wristKeep: 0.30, maxWristDeg: 22 },
   { name: 'hiphop',     file: 'hipHopDancing.vrma',  inPlaceX: false, inPlaceZ: true,  scaleXZ: 0.75, wristKeep: 0.30, maxWristDeg: 22, armOutPad: 0.09 },
-  { name: 'walk',       file: 'catwalkWalking.vrma', inPlaceX: true,  inPlaceZ: true,  scaleXZ: 0.45, stripLinearZ: true, wristKeep: 0.0, maxWristDeg: 0, hipCrossLimit: 0.025, stabilizeWalk: true },
   { name: 'wave',       file: 'waving.vrma',         inPlaceX: true,  inPlaceZ: true,  scaleXZ: 0.50, wristKeep: 0.35, maxWristDeg: 24 },
   { name: 'happy_idle', file: 'happyIdle.vrma',      inPlaceX: true,  inPlaceZ: true,  scaleXZ: 0.65, wristKeep: 0.35, maxWristDeg: 22 },
   { name: 'thinking',   file: 'mit_Thinking.vrma',   inPlaceX: true,  inPlaceZ: true,  scaleXZ: 0.60, wristKeep: 0.55, maxWristDeg: 28 },
@@ -448,6 +447,141 @@ function bakeClip(spec) {
   return out.length
 }
 
+// ---------- Clean, Symmetrical, Wide-Shoulder Everyday Walk (zero Mixamo shoulder pinch!) ----------
+// Matches OWNverse's squared, open-shoulder silhouette & natural opposite arm/leg swing on VRM 1.0 (+Z fwd, +X left, -X right).
+function eulerXYZQ(rx, ry, rz) {
+  const hx = rx * 0.5, hy = ry * 0.5, hz = rz * 0.5
+  const cx = Math.cos(hx), sx = Math.sin(hx)
+  const cy = Math.cos(hy), sy = Math.sin(hy)
+  const cz = Math.cos(hz), sz = Math.sin(hz)
+  return qNorm([
+    sx * cy * cz + cx * sy * sz,
+    cx * sy * cz - sx * cy * sz,
+    cx * cy * sz + sx * sy * cz,
+    cx * cy * cz - sx * sy * sz,
+  ])
+}
+
+function bakeCleanWalk() {
+  const duration = 1.05
+  const frameCount = Math.round(duration * TARGET_FPS) + 1 // 22 frames (20 fps), seamless loop!
+  const framesQ = []
+  const hipsFinal = []
+  let minFootAll = 999
+  let prevQuats = null
+
+  for (let fi = 0; fi < frameCount; fi++) {
+    const t = fi === frameCount - 1 ? 0 : (fi / (frameCount - 1)) * Math.PI * 2
+    const s = Math.sin(t)
+    const c = Math.cos(t)
+    const s2 = Math.sin(t * 2)
+    const c2 = Math.cos(t * 2)
+    const lq = new Array(24)
+    for (let bi = 0; bi < 24; bi++) lq[bi] = [0, 0, 0, 1]
+
+    // Hips: subtle rhythmic bounce, gentle natural waist shift & pelvic twist (zero branch sway!)
+    const hDx = s * 0.012
+    const hDy = -Math.abs(c) * 0.022 + 0.012 // lowest on mid-stance contact, lifted on passing
+    const hDz = 0
+    lq[0] = eulerXYZQ(0.025 + c2 * 0.012, s * 0.075, s * 0.032) // Hips
+
+    // Spine/Chest/UpperChest: subtle counter-twist keeps shoulders squared & facing straight ahead!
+    lq[1] = eulerXYZQ(0.018, -s * 0.048, -s * 0.018) // Spine
+    lq[2] = eulerXYZQ(0.008, -s * 0.032, -s * 0.010) // Chest
+    lq[3] = eulerXYZQ(0.000, -s * 0.015, 0)          // UpperChest
+    lq[4] = eulerXYZQ(-0.015, s * 0.018, 0)          // Neck
+    lq[5] = eulerXYZQ(-0.020 + s2 * 0.010, s * 0.012, 0) // Head: calm, level, eyes forward!
+
+    // Clavicles (bi=6, 10): WIDE, SQUARED, ZERO inward pinch!
+    lq[6]  = [0, 0, 0, 1] // L_Shoulder
+    lq[10] = [0, 0, 0, 1] // R_Shoulder
+
+    // Upper arms: held naturally ~24° OUT from ribcage (rz = -1.16 L / +1.16 R; clears cardigan cleanly!)
+    // Pre-multiply sagittal swing around parent/world X (+X swings arm BACK, -X swings arm FORWARD for hanging arm!)
+    // When s > 0 -> Left leg swings FORWARD (-X), so Left arm swings BACK (+X) and Right arm swings FORWARD (-X)!
+    const lSwing = s * 0.30
+    const rSwing = -s * 0.30
+    lq[7]  = qNorm(qMul(eulerXYZQ(lSwing, 0, 0), eulerXYZQ(0, 0, -1.16)))  // L_UpperArm (down & wide, +0.41 rad out!)
+    lq[11] = qNorm(qMul(eulerXYZQ(rSwing, 0, 0), eulerXYZQ(0, 0,  1.16)))  // R_UpperArm (down & wide, -0.41 rad out!)
+
+    // Elbows: natural forward flexion peaking on the forward swing (around parent/world Y hinge)
+    const lBend = 0.24 + Math.max(0, -s) * 0.36
+    const rBend = 0.24 + Math.max(0,  s) * 0.36
+    lq[8]  = qNorm(qMul(eulerXYZQ(0, -lBend, 0), [0, 0, 0, 1])) // L_LowerArm
+    lq[12] = qNorm(qMul(eulerXYZQ(0,  rBend, 0), [0, 0, 0, 1])) // R_LowerArm
+
+    // Wrists: STRAIGHT & RELAXED (0° pinch, 0° twist!)
+    lq[9]  = [0, 0, 0, 1] // L_Hand
+    lq[13] = [0, 0, 0, 1] // R_Hand
+
+    // Legs: clean straight-ahead stride (ZERO inward thigh crossover!)
+    // Left leg (s > 0 => forward swing: negative X thigh pitch)
+    const lLift = Math.max(0, c)
+    const rLift = Math.max(0, -c)
+    lq[14] = eulerXYZQ(-s * 0.34, 0,  0.032)                   // L_UpperLeg (slightly outward hip track!)
+    lq[15] = eulerXYZQ(lLift * 0.56 + 0.06, 0, 0)              // L_LowerLeg (backward knee bend only!)
+    lq[16] = eulerXYZQ(-lLift * 0.22 + s * 0.12, 0, -0.020)    // L_Foot (heel strike -> toe push!)
+    lq[17] = eulerXYZQ(Math.max(0, -s) * 0.18, 0, 0)           // L_Toe
+
+    lq[18] = eulerXYZQ( s * 0.34, 0, -0.032)                   // R_UpperLeg
+    lq[19] = eulerXYZQ(rLift * 0.56 + 0.06, 0, 0)              // R_LowerLeg
+    lq[20] = eulerXYZQ(-rLift * 0.22 - s * 0.12, 0,  0.020)    // R_Foot
+    lq[21] = eulerXYZQ(Math.max(0,  s) * 0.18, 0, 0)           // R_Toe
+
+    if (prevQuats) {
+      for (let bi = 0; bi < 24; bi++) {
+        if (qDot(prevQuats[bi], lq[bi]) < 0) lq[bi] = [-lq[bi][0], -lq[bi][1], -lq[bi][2], -lq[bi][3]]
+      }
+    }
+    prevQuats = lq
+    framesQ.push(lq)
+
+    const fk = evalPerchFK(lq, [hDx, hDy, hDz])
+    const footY = Math.min(fk.wp[16][1], fk.wp[20][1], fk.wp[17][1], fk.wp[21][1])
+    if (footY < minFootAll) minFootAll = footY
+    hipsFinal.push([hDx, hDy, hDz])
+  }
+
+  const targetGroundY = 0.025
+  const yBias = Math.max(-0.18, Math.min(0.12, targetGroundY - minFootAll))
+  for (let fi = 0; fi < frameCount; fi++) hipsFinal[fi][1] += yBias
+
+  // Verify on avatar_a (wider arms) & perch
+  const fka0 = evalRigFK(AVATAR_A_REST, framesQ[0], hipsFinal[0])
+  const fkaMid = evalRigFK(AVATAR_A_REST, framesQ[Math.floor(frameCount / 4)], hipsFinal[Math.floor(frameCount / 4)])
+  const fmt = (v) => v.map(x => x.toFixed(2)).join(',')
+  console.log(
+    `walk(clean) ${frameCount}f ${duration.toFixed(2)}s yBias=${yBias.toFixed(3)} | ` +
+    `q0: LSh=[${fmt(fka0.wp[7])}] RSh=[${fmt(fka0.wp[11])}] LH=[${fmt(fka0.wp[9])}] RH=[${fmt(fka0.wp[13])}] | ` +
+    `q25: LH=[${fmt(fkaMid.wp[9])}] RH=[${fmt(fkaMid.wp[13])}] LF=[${fmt(fkaMid.wp[16])}] RF=[${fmt(fkaMid.wp[20])}]`
+  )
+
+  const frameBytes = 6 + 24 * 4 * 2
+  const out = Buffer.alloc(14 + frameCount * frameBytes)
+  out.write('P3A1', 0, 'ascii')
+  out.writeUInt16LE(TARGET_FPS, 4)
+  out.writeUInt16LE(frameCount, 6)
+  out.writeFloatLE(duration, 8)
+  out.writeUInt16LE(1, 12)
+  let off = 14
+  const clampI16 = (v) => Math.max(-32767, Math.min(32767, Math.round(v)))
+  for (let fi = 0; fi < frameCount; fi++) {
+    const h = hipsFinal[fi]
+    out.writeInt16LE(clampI16(h[0] * 1000), off); off += 2
+    out.writeInt16LE(clampI16(h[1] * 1000), off); off += 2
+    out.writeInt16LE(clampI16(h[2] * 1000), off); off += 2
+    for (let bi = 0; bi < 24; bi++) {
+      const q = framesQ[fi][bi]
+      out.writeInt16LE(clampI16(q[0] * 32767), off); off += 2
+      out.writeInt16LE(clampI16(q[1] * 32767), off); off += 2
+      out.writeInt16LE(clampI16(q[2] * 32767), off); off += 2
+      out.writeInt16LE(clampI16(q[3] * 32767), off); off += 2
+    }
+  }
+  writeFileSync(resolve(OUT_DIR, 'walk.p3a'), out)
+  return out.length
+}
+
 mkdirSync(OUT_DIR, { recursive: true })
 let totalBytes = 0
 let count = 0
@@ -455,4 +589,5 @@ for (const c of CLIPS) {
   const sz = bakeClip(c)
   if (sz !== null) { totalBytes += sz; count++ }
 }
+totalBytes += bakeCleanWalk(); count++
 console.log(`\nBaked ${count} P3A1 clips into ${OUT_DIR} — total ${(totalBytes / 1024).toFixed(1)} KB (${totalBytes} B)`)

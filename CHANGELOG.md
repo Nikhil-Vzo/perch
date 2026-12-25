@@ -1,5 +1,11 @@
 # Changelog
 
+## v3.10.3 (2026-12-25) — Wide-Shoulder Everyday Walk (OWNverse-Matched Posture)
+- **Replaced hunched Mixamo `catwalkWalking.vrma` with a clean, symmetrical, wide-shoulder everyday walk (`render-3d/bake-vrma.mjs` → `assets/anims/walk.p3a`):**
+  - Inspected OWNverse VRM Viewer (`vrm-viewer.ownverse.world`) and discovered `catwalkWalking.vrma` pinched both clavicles forward/downward (`L_Sh yaw=-16..-10°, roll=-11..-8°`; `R_Sh yaw=+2..+18°, roll=+2..+11°`) with asymmetric arms.
+  - Replaced with a 100% original symmetrical `1.05 s` loop (`22` frames, `4.3 KB`) featuring **level squared shoulders (`[0,0,0,1]`)**, **wide natural arm clearance (`±24°` abduction, zero cardigan clipping)**, **opposite arm/leg swing with forward elbow bend**, **`0°` straight relaxed wrists**, **parallel uncrossed stride lanes**, and **calm, level head & subtle waist sway**.
+  - APK shrunk slightly to **`4,756,968` B (`4.54 MB`)**.
+
 ## v3.10.2 (2026-12-25) — Non-Crossing Clap & Stabilized Upright Walk
 - **Fixed crossing hands in `Clap` (`render-3d/bake-vrma.mjs`, `assets/anims/clap.p3a`):** Added an FK-driven minimum wrist-gap solver evaluated against the wider-armed `AvatarSample A` rig (`+Y`/`-Y` upper-arm opening in front of the chest). Eliminated hand overlap on both characters (`avatar_a`: `-0.154 m` → **`+0.085 m`**, `perch`: `-0.055 m` → **`+0.165 m`**, `minZ = +0.002 m`).
 - **Stabilized upper-body sway in `Walk` (`render-3d/bake-vrma.mjs`, `assets/anims/walk.p3a`):** Kept waist/hips/legs fluid (`hips = 0.35`, `spine = 0.25`) while damping excess catwalk roll & sway across `chest`/`upperChest`/`neck`/`head` (`0.12` / `0.06`). Head lateral sway cut nearly in half (`7.6 cm` → **`4.1 cm`**), head tilt held within **`[-2.8°..+1.4°]`**.
