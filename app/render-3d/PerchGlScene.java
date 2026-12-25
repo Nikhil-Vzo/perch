@@ -62,6 +62,7 @@ public final class PerchGlScene {
     private volatile boolean drawBackdrop = true;
     private volatile boolean stripBustMode = false;
     private volatile boolean stripLoungeMode = false;
+    private float loungeBlend = 0f;
     private volatile boolean stripMirrorX = false;
     private volatile boolean kbdPeekMode = false;
     private volatile int kbdLipOverlapPx = 26;
@@ -112,7 +113,7 @@ public final class PerchGlScene {
     private int quadVbo;
 
     // Uniform/Attribute locations
-    private int cPos, cNorm, cUv, cJnt, cWgt, cBones, cMvp, cModelRot, cTex, cShade, cMatKind, cAlpha, cNight, cLight;
+    private int cPos, cNorm, cUv, cJnt, cWgt, cBones, cMvp, cModelRot, cTex, cShade, cMatKind, cAlpha, cNight, cLight, cArmLift;
     private int oPos, oONorm, oUv, oJnt, oWgt, oBones, oMvp, oWidth, oColor, oAlpha, oTex;
     private int sQuadPos, sTop, sMid, sBot, sTime, sAspect, sNight, sDim, sTopScrim, sWaveMode, sShadow;
     private int qPos, qUv, qCol, qTex;
@@ -610,6 +611,17 @@ public final class PerchGlScene {
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
         }
 
+        if (stripBustMode) {
+            float targetL = stripLoungeMode ? 1f : 0f;
+            if (loungeBlend < targetL) {
+                loungeBlend = Math.min(1f, loungeBlend + dt / 1.05f);
+            } else if (loungeBlend > targetL) {
+                loungeBlend = Math.max(0f, loungeBlend - dt / 0.58f);
+            }
+        } else {
+            loungeBlend = 0f;
+        }
+
         // 5. Build Model-View-Projection matrix
         float aspect = (float) viewW / (float) viewH;
         if (kbdPeekMode) {
@@ -633,19 +645,51 @@ public final class PerchGlScene {
             kbdHandRx = projectNormX(rig.getRightHandWorldX(), rig.getRightHandWorldY(), rig.getRightHandWorldZ(), 0.76f);
             kbdPressL = rig.getKbdPressL();
             kbdPressR = rig.getKbdPressR();
-        } else if (stripBustMode && stripLoungeMode) {
-            // Full-width horizontal lying 3D camera across the 720x312 top border!
-            // +89 deg Z roll maps +Y (head) LEFT, -Y (feet) RIGHT, +X (arched leg) UP, -X (dangling hand) DOWN off ledge!
+        } else if (stripBustMode && loungeBlend > 0.001f) {
+            // Smooth animated transition: upright corner peek (s=0) <-> horizontal full-body border lounge (s=1)!
             boolean isA = CHAR_AVATAR_A.equals(activeCharacter);
+            float s = loungeBlend * loungeBlend * (3f - 2f * loungeBlend);
+            // Slight graceful upward arc at midpoint so she lifts gently before settling onto the ledge!
+            float arcLift = (float) Math.sin(s * Math.PI) * 0.09f;
+
+            float hx = rig.getHeadWorldX();
+            float hy = rig.getHeadWorldY();
+            float hz = rig.getHeadWorldZ();
             float midY = (rig.minY + rig.maxY) * 0.50f;
-            float camZ = isA ? 1.98f : 2.04f;
-            float lookY = midY + 0.085f;
-            Matrix.setLookAtM(viewMat, 0, 0f, lookY, camZ, 0f, lookY, 0f, 0f, 1f, 0f);
-            float bobY = (float) Math.sin(timeSec * 1.15f) * 0.006f;
+
+            // Start state (upright peeking in her corner inside full-width strip viewport)
+            float startOffX = isA ? 0.42f : 0.46f;
+            float startTgtX = hx + (stripMirrorX ? -startOffX : startOffX);
+            float startCamX = startTgtX + (stripMirrorX ? -0.02f : 0.02f);
+            float startTgtY = hy + (isA ? 0.036f : 0.048f);
+            float startCamZ = hz + (isA ? 1.18f : 1.32f);
+            float startYaw  = stripMirrorX ? -11f : 11f;
+            float startRoll = stripMirrorX ? -3.5f : 3.5f;
+
+            // End state (full-width horizontal lying lounge across 720x312 top border)
+            float endCamZ = isA ? 1.98f : 2.04f;
+            float endLookY = midY + 0.085f;
+            float bobY = (float) Math.sin(timeSec * 1.15f) * 0.006f * s;
+
+            float tgtX = startTgtX + (0f - startTgtX) * s;
+            float tgtY = startTgtY + (endLookY - startTgtY) * s;
+            float tgtZ = hz + (0f - hz) * s;
+            float camX = startCamX + (0f - startCamX) * s;
+            float camY = (startTgtY + 0.01f) + (endLookY - (startTgtY + 0.01f)) * s;
+            float camZ = startCamZ + (endCamZ - startCamZ) * s;
+            Matrix.setLookAtM(viewMat, 0, camX, camY, camZ, tgtX, tgtY, tgtZ, 0f, 1f, 0f);
+
+            float pivX = hx + (0f - hx) * s;
+            float pivY = hy + ((midY + 0.088f + bobY) - hy) * s + arcLift;
+            float pivZ = hz + (0f - hz) * s;
+            float rollDeg = startRoll + (89f - startRoll) * s;
+            float yawDeg = startYaw * (1f - s);
+
             Matrix.setIdentityM(modelMat, 0);
-            Matrix.translateM(modelMat, 0, 0f, midY + 0.088f + bobY, 0f);
-            Matrix.rotateM(modelMat, 0, 89f, 0f, 0f, 1f);
-            Matrix.translateM(modelMat, 0, 0f, -midY, 0f);
+            Matrix.translateM(modelMat, 0, pivX, pivY, pivZ);
+            Matrix.rotateM(modelMat, 0, rollDeg, 0f, 0f, 1f);
+            Matrix.rotateM(modelMat, 0, yawDeg, 0f, 1f, 0f);
+            Matrix.translateM(modelMat, 0, -(hx + (0f - hx) * s), -(hy + (midY - hy) * s), -(hz + (0f - hz) * s));
             modelRot3[0] = modelMat[0]; modelRot3[1] = modelMat[1]; modelRot3[2] = modelMat[2];
             modelRot3[3] = modelMat[4]; modelRot3[4] = modelMat[5]; modelRot3[5] = modelMat[6];
             modelRot3[6] = modelMat[8]; modelRot3[7] = modelMat[9]; modelRot3[8] = modelMat[10];
@@ -719,6 +763,12 @@ public final class PerchGlScene {
             GLES20.glDepthFunc(GLES20.GL_LEQUAL);
             GLES20.glDepthMask(true);
 
+            // Perch 3.15: keep hands/forearms/sleeves in front of torso, hair & puffy cardigan for ALL
+            // interactive front/three-quarter views (only relax while the back is directly turned).
+            float absYaw = Math.abs(yaw % 6.2831853f);
+            if (absYaw > 3.1415927f) absYaw = 6.2831853f - absYaw;
+            boolean handsOnTop = stripBustMode || kbdPeekMode || absYaw < 2.45f;
+
             // Solid shaded passes — force opaque alpha=1.0 & depth write so hands NEVER flash black/transparent!
             GLES20.glColorMask(true, true, true, true);
             GLES20.glUseProgram(progChar);
@@ -727,6 +777,7 @@ public final class PerchGlScene {
             GLES20.glUniform1f(cAlpha, kbdPeekMode ? 1.0f : alpha);
             GLES20.glUniform1f(cNight, nightMix);
             GLES20.glUniform3f(cLight, lightDir[0], lightDir[1], lightDir[2]);
+            GLES20.glUniform1f(cArmLift, handsOnTop ? 0.0020f : 0f);
             GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
             GLES20.glUniform1i(cTex, 0);
 
@@ -736,6 +787,7 @@ public final class PerchGlScene {
                 GLES20.glScissor(0, kbdLipOverlapPx, viewW, Math.max(1, viewH - kbdLipOverlapPx));
             }
             drawCharGroup(0, rig.bodyMesh, rig.bodyBonesBuf, texAtlas);
+            GLES20.glUniform1f(cArmLift, 0f);
             drawCharGroup(1, rig.faceMesh, rig.faceBonesBuf, texAtlas);
             drawCharGroup(2, rig.hairMesh, rig.hairBonesBuf, texHair);
 
@@ -763,11 +815,8 @@ public final class PerchGlScene {
                 GLES20.glDisable(GLES20.GL_SCISSOR_TEST);
             }
 
-            // Highest Z-index hands: clear depth before drawing hands whenever facing forward (or in strip/lounge/keyboard mode)
+            // Highest Z-index hands: clear depth before drawing hands in every front/strip/keyboard view
             // so hands/fingers ALWAYS render crisply in front of shirt, waist, belly, face & hair without clipping!
-            float absYaw = Math.abs(yaw % 6.2831853f);
-            if (absYaw > 3.1415927f) absYaw = 6.2831853f - absYaw;
-            boolean handsOnTop = stripBustMode || kbdPeekMode || absYaw < 0.95f;
             if (handsOnTop) {
                 GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT);
             }
@@ -779,6 +828,7 @@ public final class PerchGlScene {
             GLES20.glUniform1f(cAlpha, kbdPeekMode ? 1.0f : alpha);
             GLES20.glUniform1f(cNight, nightMix);
             GLES20.glUniform3f(cLight, lightDir[0], lightDir[1], lightDir[2]);
+            GLES20.glUniform1f(cArmLift, 0f);
             GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
             GLES20.glUniform1i(cTex, 0);
             GLES20.glEnable(GLES20.GL_CULL_FACE);
@@ -1309,6 +1359,7 @@ public final class PerchGlScene {
         cAlpha = GLES20.glGetUniformLocation(progChar, "uAlpha");
         cNight = GLES20.glGetUniformLocation(progChar, "uNightMix");
         cLight = GLES20.glGetUniformLocation(progChar, "uLightDir");
+        cArmLift = GLES20.glGetUniformLocation(progChar, "uArmLift");
 
         oPos = GLES20.glGetAttribLocation(progOutline, "aPos");
         oONorm = GLES20.glGetAttribLocation(progOutline, "aOutlineNormal");

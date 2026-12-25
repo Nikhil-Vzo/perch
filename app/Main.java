@@ -747,7 +747,7 @@ public class Main extends Activity {
     if (day.get(Calendar.YEAR) == 2027 && day.get(Calendar.DAY_OF_YEAR) == 4 && !p.getBoolean("sem6", false)) {
      p.edit().putBoolean("sem6", true).apply();
      chainNext = ""; chainAt = 0;
-     show("happy", "Happy semester 6, Friend!", 6000);
+     show("happy", "Happy semester 6, Nikhil!", 6000);
      return;
     }
     boolean throttled = tick < nextHome || tick < nextApp;
@@ -1740,18 +1740,19 @@ public class Main extends Activity {
     return START_STICKY;
    }
    if ("loungePreview".equals(cmd)) {
-    lastActiveAt = now() - 30000L;
+    panelHiddenForApp = false;
+    lastActiveAt = now() - (p.getInt("loungeIdleSec", 15) * 1000L + 5000L);
     until = 0L; priorityUntil = 0L; alarmUntil = 0L;
     text = ""; pose = "idle"; lounging = true;
     updateWinLayout();
     if (stripRoot != null) stripRoot.setVisibility(View.VISIBLE);
+    if (panel != null) { panel.setVisibility(View.VISIBLE); panel.invalidate(); }
     if (stripGl != null) {
+     stripGl.setVisibility(View.VISIBLE);
      stripGl.setLoungeMode(true);
-     stripGl.syncState(activeCharacterId(Stage.this), "lounge", "", false, false, false, false);
      stripGl.setActive(true);
     }
     if (stripBg != null) stripBg.invalidate();
-    if (panel != null) panel.invalidate();
     wake();
     return START_STICKY;
    }
@@ -2090,14 +2091,16 @@ public class Main extends Activity {
    }
    boolean onHomeNow = isOnHomeState() && !liveDrawerOpen;
    long interval = p.getInt("minutes", 30) * 60000L;
-   boolean canLounge = p.getBoolean("seamless", true) && p.getBoolean("lounge", true) && p.getBoolean("body", true)
-    && !onHomeNow && !liveLockActivityVisible && !liveFlyOverlayActive && !keyboard && !ringing && !(alarmUntil > t) && t >= priorityUntil && t >= until && text.isEmpty() && (t - lastActiveAt >= 26000L);
+   int idleSec = p.getInt("loungeIdleSec", 15);
+   long idleMs = idleSec > 0 ? idleSec * 1000L : Long.MAX_VALUE;
+   boolean canLounge = p.getBoolean("seamless", true) && p.getBoolean("lounge", true) && idleSec > 0 && p.getBoolean("body", true)
+    && !onHomeNow && !panelHiddenForApp && !liveLockActivityVisible && !liveFlyOverlayActive && !keyboard && !ringing && !(alarmUntil > t) && t >= priorityUntil && t >= until && text.isEmpty() && (t - lastActiveAt >= idleMs);
    if (canLounge != lounging) {
     lounging = canLounge;
     updateWinLayout();
     if (stripGl != null) {
      stripGl.setLoungeMode(lounging);
-     stripGl.setActive(!panelHiddenForHome && !keyboard && !kbdFlyDown && !kbdFlyUp);
+     stripGl.setActive(!panelHiddenForHome && !panelHiddenForApp && !keyboard && !kbdFlyDown && !kbdFlyUp);
     }
     if (!panelHiddenForHome) panel.invalidate();
    }
@@ -2411,6 +2414,9 @@ public class Main extends Activity {
   // Layer 0: pre-rendered offscreen sky/glow/rail cache + light bokeh/sparkles (zero gradient shaders per frame!)
   class StripBgView extends View {
    final Paint ink = new Paint(3);
+   final Paint glyphPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+   LinearGradient glyphBgGrad;
+   int glyphGradH = -1;
    final Path sparklePath = new Path();
    final Rules.StripSlot slot = new Rules.StripSlot();
    Bitmap cachedStaticBmp;
@@ -2509,6 +2515,48 @@ public class Main extends Activity {
     slot.compute(w, h, p.getInt("size", 98), p.getInt("x", 4), p.getInt("y", 100));
     float anchorX = slot.cx <= w * 0.5f ? 132f : (w - 132f);
 
+    if (panelHiddenForApp) {
+     // Sleek animated dot-matrix Glyph telemetry strip inside Perch app (zero empty notch, zero per-frame alloc!)
+     if (glyphBgGrad == null || glyphGradH != h) {
+      glyphBgGrad = new LinearGradient(0f, 0f, 0f, h, 0xff120d22, 0xff261a44, Shader.TileMode.CLAMP);
+      glyphGradH = h;
+     }
+     glyphPaint.setStyle(Paint.Style.FILL);
+     glyphPaint.setShader(glyphBgGrad);
+     c.drawRect(0f, 0f, w, h, glyphPaint);
+     glyphPaint.setShader(null);
+
+     // 21 oscillating dot-matrix rhythm bars (5 rows tall)
+     int cols = 21;
+     float gapX = (w - 116f) / (cols - 1);
+     for (int col = 0; col < cols; col++) {
+      float cx = 58f + col * gapX;
+      float wave = Math.abs((float) Math.sin(tSec * 3.8f + col * 0.44f));
+      int rows = Math.max(1, Math.round(1f + wave * 4f));
+      for (int row = 0; row < rows; row++) {
+       float cy = 136f - row * 22f;
+       int a = Math.min(255, Math.round((0.28f + 0.70f * (row / 4f)) * 255f));
+       int rgb = (col % 5 == 0) ? 0x00ffa8e0 : 0x00ebe4ff;
+       glyphPaint.setColor((a << 24) | rgb);
+       c.drawCircle(cx, cy, 6.2f, glyphPaint);
+      }
+     }
+     glyphPaint.setColor(0xd8dcd0ff);
+     glyphPaint.setTextSize(20f);
+     glyphPaint.setTypeface(Typeface.MONOSPACE);
+     glyphPaint.setFakeBoldText(true);
+     glyphPaint.setTextAlign(Paint.Align.LEFT);
+     c.drawText("GLES 2.0 · 60 FPS", 34f, 178f, glyphPaint);
+     glyphPaint.setTextAlign(Paint.Align.RIGHT);
+     c.drawText("140KB RIG · 0 NET", w - 34f, 178f, glyphPaint);
+     glyphPaint.setStyle(Paint.Style.STROKE);
+     glyphPaint.setStrokeWidth(2f);
+     glyphPaint.setColor(0x55b89eff);
+     c.drawLine(0f, h - 1f, w, h - 1f, glyphPaint);
+     if (getVisibility() == View.VISIBLE) postInvalidateDelayed(66L);
+     return;
+    }
+
     boolean sWave = !"Straight".equals(p.getString("borderStyle", "Curved S-Wave"));
     if (cachedStaticBmp == null || cachedStaticBmp.isRecycled() || cachedW != w || cachedWinH != winH || cachedH != h
       || cachedL != skyLeft || cachedM != skyMid || cachedR != skyRight || cachedGlowX != anchorX
@@ -2562,22 +2610,44 @@ public class Main extends Activity {
    }
 
    private boolean lastLoungeMode = false;
+   private final Runnable shrinkStripTask = new Runnable() {
+    @Override public void run() {
+     if (lastLoungeMode) return;
+     FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) getLayoutParams();
+     if (lp != null) {
+      lp.width = 380;
+      lp.height = 198;
+      boolean onLeft = panel == null || panel.stripLastOnLeft;
+      lp.gravity = Gravity.TOP | (onLeft ? Gravity.LEFT : Gravity.RIGHT);
+      setLayoutParams(lp);
+     }
+    }
+   };
    void setLoungeMode(boolean on) {
     if (on == lastLoungeMode) return;
     lastLoungeMode = on;
-    scene.setStripLoungeMode(on);
-    FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) getLayoutParams();
-    if (lp != null) {
-     lp.width = on ? ViewGroup.LayoutParams.MATCH_PARENT : 380;
-     lp.height = on ? ViewGroup.LayoutParams.MATCH_PARENT : 198;
-     boolean onLeft = panel == null || panel.stripLastOnLeft;
-     lp.gravity = Gravity.TOP | (on ? Gravity.CENTER_HORIZONTAL : (onLeft ? Gravity.LEFT : Gravity.RIGHT));
-     setLayoutParams(lp);
-    }
+    removeCallbacks(shrinkStripTask);
     if (on) {
-     // Perch 3.15: switch pose AND lounge camera atomically so she is never lying sideways in a standing pose!
-     boostUntilMs = SystemClock.uptimeMillis() + 450L;
+     // Expand immediately so the full-body lie-down glide plays smoothly from corner -> center horizontal ledge!
+     FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) getLayoutParams();
+     if (lp != null) {
+      lp.width = ViewGroup.LayoutParams.MATCH_PARENT;
+      lp.height = ViewGroup.LayoutParams.MATCH_PARENT;
+      lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+      setLayoutParams(lp);
+     }
+     scene.setStripLoungeMode(true);
+     boostUntilMs = SystemClock.uptimeMillis() + 1450L;
+     if (gl != null) gl.setMinFrameIntervalNs(0L);
      syncState(activeCharacterId(Stage.this), "lounge", "", false, false, false, false);
+    } else {
+     // Animate gracefully BACK upright before shrinking TextureView back to 380x198!
+     scene.setStripLoungeMode(false);
+     boostUntilMs = SystemClock.uptimeMillis() + 850L;
+     if (gl != null) gl.setMinFrameIntervalNs(0L);
+     lastMappedPose = "idle";
+     scene.setPose("idle");
+     postDelayed(shrinkStripTask, 640L);
     }
    }
 
@@ -2696,7 +2766,7 @@ public class Main extends Activity {
  // Zero main-looper Canvas stalls, 0% CPU when hidden/screen-off, interactive drag-to-rotate!
  public static class HomeWall extends WallpaperService {
   private static final String[] TAP_HOME_LINES = new String[] {
-   "Hey, Friend! Tickles!",
+   "Hey, Nikhil! Tickles!",
    "Spin me gently!",
    "Pick an app or hang out?",
    "Living in 3D feels great!"
@@ -3039,7 +3109,7 @@ public class Main extends Activity {
     else if (livePaused) msg = "Paused — tap Start in Perch";
     else if (!liveText.isEmpty()) msg = liveText;
     else if (!liveSubject.isEmpty()) msg = "Time for " + liveSubject + "!";
-    else msg = "Home sweet home, Friend.";
+    else msg = "Home sweet home, Nikhil.";
 
     if (!msg.equals(lastBubbleShown)) {
      lastBubbleShown = msg;

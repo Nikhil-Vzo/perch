@@ -135,6 +135,7 @@ final class PerchStudioUi {
     private final List<TextView> borderPills = new ArrayList<>();
     private final List<TextView> langPills = new ArrayList<>();
     private final List<TextView> sidePills = new ArrayList<>();
+    private final List<TextView> loungeTimerPills = new ArrayList<>();
     private Button applyPoseBtn;
     private int greetIdx = 0;
 
@@ -1047,8 +1048,37 @@ final class PerchStudioUi {
 
         // 6. Idle & Smart Reactions
         LinearLayout sc = darkCard();
-        sc.addView(cardHeader(R.drawable.ic_sparkle, "Idle & Breaks", "Border lounging & break reminders"));
+        sc.addView(cardHeader(R.drawable.ic_sparkle, "Idle & Breaks", "Smooth border lounging timer, on-demand sleep & breaks"));
         sc.addView(makeDarkToggle("lounge", "Lying idle along border when idle", true));
+        TextView ltLbl = txt("Sleep / lounge after idle", 11.2f, C_MUTED_LIGHT, true);
+        ltLbl.setPadding(0, dp(4), 0, dp(4));
+        sc.addView(ltLbl);
+        LinearLayout ltBar = new LinearLayout(act);
+        ltBar.setBackground(roundBg(0xFF1A1230, 14, 0xFF553F87, 1f));
+        ltBar.setPadding(dp(3), dp(3), dp(3), dp(3));
+        loungeTimerPills.clear();
+        for (int sec : new int[] { 5, 15, 30, 60 }) {
+            final int chosen = sec;
+            TextView tp = txt(sec + "s", 11.5f, C_MUTED_LIGHT, true);
+            tp.setGravity(Gravity.CENTER);
+            tp.setOnClickListener(v -> {
+                p.edit().putInt("loungeIdleSec", chosen).apply();
+                refreshLoungeTimerPills();
+                Toast.makeText(act, "Idle lounge after " + chosen + "s", Toast.LENGTH_SHORT).show();
+            });
+            loungeTimerPills.add(tp);
+            ltBar.addView(tp, new LinearLayout.LayoutParams(0, dp(30), 1f));
+        }
+        sc.addView(ltBar);
+        refreshLoungeTimerPills();
+        sc.addView(pillBtn("Sleep / Lounge Now", C_ACCENT, 0xFFFFFFFF, v -> {
+            if (!p.getBoolean("enabled", false) || !Settings.canDrawOverlays(act)) {
+                Toast.makeText(act, "Tap Start first", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            act.moveTaskToBack(true);
+            root.postDelayed(() -> act.startForegroundService(new Intent(act, Main.Stage.class).putExtra("cmd", "loungePreview")), 240L);
+        }), margined(-1, 36, 0, 0, 8, 0, 4));
         sc.addView(makeDarkToggle("breaks", "Break nudges (30 min)", true));
         col.addView(sc, topGap(10));
 
@@ -1135,7 +1165,7 @@ final class PerchStudioUi {
         // 8. About
         LinearLayout ab = darkCard();
         ab.addView(cardHeader(R.drawable.ic_sparkle, "About Perch", "Your offline 3D Companion Studio"));
-        ab.addView(txt("Perch v3.18.0  ·  3D Companion Studio", 13.5f, C_INK_LIGHT, true));
+        ab.addView(txt("Perch v3.19.0  ·  3D Companion Studio", 13.5f, C_INK_LIGHT, true));
         ab.addView(txt("100% offline · Zero INTERNET permission · MIT License", 11.2f, C_MUTED_LIGHT, false));
         col.addView(ab, topGap(10));
 
@@ -1235,6 +1265,15 @@ final class PerchStudioUi {
                 || (!isLeft && "Right".equals(sp.getText().toString()));
             sp.setBackground(sel ? gradBg(0xFF916DFF, 0, C_ACCENT_DARK, 11, GradientDrawable.Orientation.LEFT_RIGHT, 0, 0) : null);
             sp.setTextColor(sel ? 0xFFFFFFFF : C_MUTED_LIGHT);
+        }
+    }
+
+    private void refreshLoungeTimerPills() {
+        String cur = p.getInt("loungeIdleSec", 15) + "s";
+        for (TextView tp : loungeTimerPills) {
+            boolean sel = cur.equals(tp.getText().toString());
+            tp.setBackground(sel ? gradBg(0xFF916DFF, 0, C_ACCENT_DARK, 11, GradientDrawable.Orientation.LEFT_RIGHT, 0, 0) : null);
+            tp.setTextColor(sel ? 0xFFFFFFFF : C_MUTED_LIGHT);
         }
     }
 
