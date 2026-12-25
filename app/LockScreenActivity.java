@@ -16,10 +16,10 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.Process;
 import android.os.SystemClock;
+import android.graphics.SurfaceTexture;
 import android.view.Gravity;
 import android.view.MotionEvent;
-import android.view.SurfaceHolder;
-import android.view.SurfaceView;
+import android.view.TextureView;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
@@ -37,7 +37,7 @@ import android.widget.TextView;
  * Perch 3.15: separate lockscreen entrance animation (lockEntranceStyle) sharing the
  * 5 random full-body entrances + petal vortex (PerchEntranceFx) with the Perch app.
  */
-public class LockScreenActivity extends Activity implements SurfaceHolder.Callback, GlHost.Callbacks {
+public class LockScreenActivity extends Activity implements TextureView.SurfaceTextureListener, GlHost.Callbacks {
  static final String EXTRA_PREVIEW = "preview";
  static final long ENTRANCE_FLIGHT_MS = PerchEntranceFx.ENTRANCE_FLIGHT_MS;
  static final long ENTRANCE_TOTAL_MS = PerchEntranceFx.ENTRANCE_TOTAL_MS;
@@ -58,7 +58,7 @@ public class LockScreenActivity extends Activity implements SurfaceHolder.Callba
 
  private PerchGlScene scene;
  private GlHost gl;
- private SurfaceView surfaceView;
+ private TextureView textureView;
  private TextView clockView, badgeView;
  private PerchEntranceFx.VortexView vortexBack, vortexFront;
  private final Rules.InertiaYaw inertia = new Rules.InertiaYaw();
@@ -169,7 +169,7 @@ public class LockScreenActivity extends Activity implements SurfaceHolder.Callba
    }
    if (vortexBack != null && vortexBack.isRunning()) vortexBack.invalidate();
    if (vortexFront != null && vortexFront.isRunning()) vortexFront.invalidate();
-   if (surfaceView != null) surfaceView.postOnAnimation(this);
+   if (textureView != null) textureView.postOnAnimation(this);
   }
  };
 
@@ -177,7 +177,8 @@ public class LockScreenActivity extends Activity implements SurfaceHolder.Callba
   if (scene == null || entranceRunning) return;
   String style = Main.prefs(this).getString("lockEntranceStyle", "Random");
   int kind = PerchEntranceFx.resolveKind(style, lastLockKind, entranceRng);
-  if (kind < 0 || !Main.prefs(this).getBoolean("lockInteractive", true) && !previewMode) {
+  if (previewMode && kind < 0) kind = PerchEntranceFx.resolveKind(PerchEntranceFx.STYLE_RANDOM, lastLockKind, entranceRng);
+  if (kind < 0 || (!Main.prefs(this).getBoolean("lockInteractive", true) && !previewMode)) {
    stopLockEntrance(true);
    return;
   }
@@ -187,7 +188,7 @@ public class LockScreenActivity extends Activity implements SurfaceHolder.Callba
   entranceRunning = true;
   entranceStartMs = SystemClock.uptimeMillis();
 
-  boolean petals = Main.prefs(this).getBoolean("entrancePetals", true);
+  boolean petals = Main.prefs(this).getBoolean("entrancePetals", true) || previewMode;
   int pal = PerchEntranceFx.paletteForKind(kind);
   if (petals) {
    if (vortexBack != null) vortexBack.start(entranceStartMs, ENTRANCE_TOTAL_MS, pal);
@@ -200,15 +201,15 @@ public class LockScreenActivity extends Activity implements SurfaceHolder.Callba
   scene.setTransform(0.46f, 0.58f, 0.54f, 0f, 1f);
   scene.setRotation((float) (Math.PI * 3.0), 0f);
   if (gl != null) gl.setMinFrameIntervalNs(0L);
-  if (surfaceView != null) {
-   surfaceView.removeCallbacks(entranceTick);
-   surfaceView.postOnAnimation(entranceTick);
+  if (textureView != null) {
+   textureView.removeCallbacks(entranceTick);
+   textureView.postOnAnimation(entranceTick);
   }
  }
 
  private void finishEntrance() {
   entranceRunning = false;
-  if (surfaceView != null) surfaceView.removeCallbacks(entranceTick);
+  if (textureView != null) textureView.removeCallbacks(entranceTick);
   if (vortexBack != null) vortexBack.stop();
   if (vortexFront != null) vortexFront.stop();
   if (scene != null) {
@@ -222,7 +223,7 @@ public class LockScreenActivity extends Activity implements SurfaceHolder.Callba
 
  private void stopLockEntrance(boolean resetPose) {
   entranceRunning = false;
-  if (surfaceView != null) surfaceView.removeCallbacks(entranceTick);
+  if (textureView != null) textureView.removeCallbacks(entranceTick);
   if (vortexBack != null) vortexBack.stop();
   if (vortexFront != null) vortexFront.stop();
   if (resetPose && scene != null) {
@@ -255,14 +256,15 @@ public class LockScreenActivity extends Activity implements SurfaceHolder.Callba
   FrameLayout root = new FrameLayout(this);
   root.setBackgroundColor(0xfffff6e3);
 
-  surfaceView = new SurfaceView(this);
-  surfaceView.getHolder().addCallback(this);
-  root.addView(surfaceView, new FrameLayout.LayoutParams(-1, -1));
-
   // 3D-layered entrance petals/wind: back layer sits behind Perch, front layer swirls over everything
   // (100% touch-transparent, auto View.GONE at rest -> 0% CPU).
   vortexBack = new PerchEntranceFx.VortexView(this, false);
   root.addView(vortexBack, new FrameLayout.LayoutParams(-1, -1));
+
+  textureView = new TextureView(this);
+  textureView.setOpaque(false);
+  textureView.setSurfaceTextureListener(this);
+  root.addView(textureView, new FrameLayout.LayoutParams(-1, -1));
 
   // Status-bar clearance: under wm overscan 0,200,0,0, Activity y=0 is physical y=200.
   // Status bar occupies Activity y=0..56 (physical 200..256), so dp(40) (~80px) lands at physical y=280.
@@ -331,7 +333,7 @@ public class LockScreenActivity extends Activity implements SurfaceHolder.Callba
   scene.setRotation(0f, 0f);
   gl = new GlHost("PerchLockGL", Process.THREAD_PRIORITY_DISPLAY, false, this);
 
-  currentMsg = Rules.safeLockGreeting(System.currentTimeMillis(), Main.prefs(this).getString("lockName", "Nikhil"));
+  currentMsg = Rules.safeLockGreeting(System.currentTimeMillis(), Main.prefs(this).getString("lockName", "Friend"));
   bubblePopAtMs = SystemClock.elapsedRealtime();
   updateEnvAndText(System.currentTimeMillis());
 
@@ -377,8 +379,8 @@ public class LockScreenActivity extends Activity implements SurfaceHolder.Callba
   float x = ev.getX();
   float y = ev.getY();
   long t = SystemClock.elapsedRealtime();
-  float w = Math.max(1f, surfaceView != null ? surfaceView.getWidth() : viewW);
-  float h = Math.max(1f, surfaceView != null ? surfaceView.getHeight() : viewH);
+  float w = Math.max(1f, textureView != null ? textureView.getWidth() : viewW);
+  float h = Math.max(1f, textureView != null ? textureView.getHeight() : viewH);
 
   switch (action) {
    case MotionEvent.ACTION_DOWN:
@@ -424,7 +426,7 @@ public class LockScreenActivity extends Activity implements SurfaceHolder.Callba
     lastInteractMs = t;
     boolean tapped = (action == MotionEvent.ACTION_UP) && inertia.endDrag(x, y, t);
     if (tapped) {
-     String[] lines = tapLines(Main.prefs(this).getString("lockName", "Nikhil"));
+     String[] lines = tapLines(Main.prefs(this).getString("lockName", "Friend"));
      currentMsg = lines[tapIndex % lines.length];
      tapIndex++;
      bubblePopAtMs = t;
@@ -513,25 +515,32 @@ public class LockScreenActivity extends Activity implements SurfaceHolder.Callba
   super.onDestroy();
  }
 
- @Override public void surfaceCreated(SurfaceHolder holder) {
-  int w = Math.max(1, surfaceView.getWidth());
-  int h = Math.max(1, surfaceView.getHeight());
-  viewW = w; viewH = h;
-  if (gl != null) { gl.setSurface(holder, w, h); gl.resume(); }
- }
-
- @Override public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
+ @Override public void onSurfaceTextureAvailable(SurfaceTexture surface, int width, int height) {
   viewW = Math.max(1, width);
   viewH = Math.max(1, height);
-  if (gl != null) gl.setSurface(holder, viewW, viewH);
+  if (gl != null) { gl.setSurfaceTexture(surface, viewW, viewH); gl.resume(); }
  }
 
- @Override public void surfaceDestroyed(SurfaceHolder holder) {
-  if (gl != null) gl.surfaceDestroyed();
+ @Override public void onSurfaceTextureSizeChanged(SurfaceTexture surface, int width, int height) {
+  viewW = Math.max(1, width);
+  viewH = Math.max(1, height);
+  if (gl != null) gl.setSurfaceTexture(surface, viewW, viewH);
  }
+
+ @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture surface) {
+  if (gl != null) gl.surfaceDestroyed();
+  return true;
+ }
+
+ @Override public void onSurfaceTextureUpdated(SurfaceTexture surface) {}
 
  @Override public void onGlCreated(int width, int height) {
   if (scene != null) scene.onSurfaceCreated(width, height);
+  ui.post(new Runnable() {
+   @Override public void run() {
+    if (!isFinishing() && !isDestroyed() && !entranceRunning) startLockEntrance();
+   }
+  });
  }
 
  @Override public void onGlResized(int width, int height) {

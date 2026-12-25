@@ -195,20 +195,6 @@ final class PerchEntranceFx {
             float cx = w * 0.44f;
             float cy = h * 0.36f;
 
-            // Back-layer soft luminous aura (zero-allocation: layered translucent circles, no per-frame shader).
-            if (!frontLayer) {
-                float auraEnv = env * (1f - life * 0.55f);
-                int a1 = (int) (auraEnv * 62f);
-                if (a1 > 0) {
-                    pFill.setColor((a1 << 24) | 0xFFD6E8);
-                    canvas.drawCircle(cx, cy, w * 0.42f, pFill);
-                    pFill.setColor(((int) (auraEnv * 40f) << 24) | 0xFFFFE8F4);
-                    canvas.drawCircle(cx, cy, w * 0.30f, pFill);
-                    pFill.setColor(((int) (auraEnv * 24f) << 24) | 0xFFFFF6FA);
-                    canvas.drawCircle(cx, cy, w * 0.18f, pFill);
-                }
-            }
-
             // Gossamer swirling wind-ribbon arcs circling her body!
             float windEnv = life < 0.72f ? env * (1f - life * 0.75f) : 0f;
             if (windEnv > 0.04f) {
