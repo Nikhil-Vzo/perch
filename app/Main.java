@@ -516,7 +516,7 @@ public class Main extends Activity {
   toggle("lockInteractive", "Interactive 3D lockscreen (drag to spin)", true);
   toggle("lockBubble", "Greeting bubble on lockscreen", true);
   toggle("homeTopBand", "Ambient top band on Home (fills notch area)", true);
-  label("Pose & Animation Studio (3.9.9)", 20);
+  label("Pose & Animation Studio (3.9.10)", 20);
   picker("character", "3D Character", CHARACTERS, CHARACTERS[0]);
   picker("homePose", "Home & Lock position / dance", HOME_POSES, "Auto");
   picker("animCharging", "Animation while charging", EVENT_POSES, "Happy");
@@ -1549,7 +1549,7 @@ public class Main extends Activity {
 
   void updateWinLayout() {
    if (!visible || stripRoot == null) return;
-   int wantH = (lounging && p.getBoolean("lounge", true)) ? 268 : 212;
+   int wantH = (lounging && p.getBoolean("lounge", true)) ? 268 : 220;
    if (wantH == lastWinH) return;
    WindowManager.LayoutParams l = new WindowManager.LayoutParams(-1, wantH, 2038,
     8 | 16 | 256 | 512 | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED, PixelFormat.TRANSLUCENT);
@@ -2472,20 +2472,48 @@ public class Main extends Activity {
     }
     Canvas sc = new Canvas(cachedStaticBmp);
     Paint sp = new Paint(Paint.ANTI_ALIAS_FLAG);
-    sp.setShader(new LinearGradient(0, 0, w, h, new int[] { skyLeft, skyMid, skyRight },
+    // Subtle asymmetric S-wave: dips gently under Perch, lifts softly across the status bar
+    boolean onLeft = anchorX < w * 0.5f;
+    float y0 = onLeft ? (h - 2f) : (h - 8f);
+    float y1 = onLeft ? (h + 6f) : (h - 10f);
+    float y2 = onLeft ? (h - 10f) : (h + 6f);
+    float y3 = onLeft ? (h - 6f) : (h - 2f);
+    Path wave = new Path();
+    wave.moveTo(0f, y0);
+    wave.cubicTo(w * 0.28f, y1, w * 0.62f, y2, w, y3);
+    Path fillPath = new Path(wave);
+    fillPath.lineTo(w, 0f);
+    fillPath.lineTo(0f, 0f);
+    fillPath.close();
+
+    // Soft downward color bleed below the wave into the status/nav bar
+    if (cleanRail && winH > h - 12) {
+     Path bleed = new Path(wave);
+     bleed.lineTo(w, Math.min(winH, y3 + 18f));
+     bleed.cubicTo(w * 0.62f, Math.min(winH, y2 + 18f), w * 0.28f, Math.min(winH, y1 + 18f), 0f, Math.min(winH, y0 + 18f));
+     bleed.close();
+     int bleedCol = dark ? (0x50000000 | (skyMid & 0x00ffffff)) : (0x48000000 | (skyMid & 0x00ffffff));
+     sp.setShader(new LinearGradient(0, h - 10f, 0, Math.min(winH, h + 18f),
+      new int[] { bleedCol, 0x00000000 }, new float[] { 0f, 1f }, Shader.TileMode.CLAMP));
+     sc.drawPath(bleed, sp);
+     sp.setShader(null);
+    }
+
+    sc.save();
+    sc.clipPath(fillPath);
+    sp.setShader(new LinearGradient(0, 0, w, h + 6f, new int[] { skyLeft, skyMid, skyRight },
      new float[] { 0f, 0.56f, 1f }, Shader.TileMode.CLAMP));
-    sc.drawRect(0, 0, w, h - 1.5f, sp);
+    sc.drawRect(0, 0, w, h + 10f, sp);
     sp.setShader(new RadialGradient(anchorX, h * 0.56f, 128f,
      dark ? 0x36dfd0fa : 0x70ffffff, 0x00ffffff, Shader.TileMode.CLAMP));
-    sc.drawRect(Math.max(0f, anchorX - 135f), 0f, Math.min(w, anchorX + 135f), h - 1.5f, sp);
+    sc.drawRect(Math.max(0f, anchorX - 135f), 0f, Math.min(w, anchorX + 135f), h + 10f, sp);
+    sc.restore();
+
     sp.setShader(null);
+    sp.setStyle(Paint.Style.STROKE);
+    sp.setStrokeWidth(1.5f);
     sp.setColor(railColor);
-    sc.drawRect(0, h - 1.5f, w, h, sp);
-    if (cleanRail && winH > h) {
-     int shH = Math.min(winH, h + 6);
-     sp.setShader(new LinearGradient(0, h, 0, shH, dark ? 0x26000000 : 0x103f2d56, 0x00000000, Shader.TileMode.CLAMP));
-     sc.drawRect(0, h, w, shH, sp);
-    }
+    sc.drawPath(wave, sp);
     cachedW = w; cachedWinH = winH; cachedH = h;
     cachedL = skyLeft; cachedM = skyMid; cachedR = skyRight;
     cachedGlowX = anchorX; cachedDark = dark; cachedCleanRail = cleanRail;

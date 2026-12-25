@@ -1,5 +1,9 @@
 # Changelog
 
+## v3.9.10 (2026-12-25) — Curved S-Wave Top Bar & Home Status-Bar Bleed
+- **AI top bar (`Main.java` `StripBgView`):** Replaced the flat horizontal bottom edge with a subtle asymmetric cubic-Bezier S-wave that dips gently under Perch's shoulders and lifts softly across the status bar, paired with an `18 px` translucent pastel color bleed fading into the bar below (window height `220 px`, zero per-frame shader cost via offscreen `Bitmap` cache).
+- **Home screen (`PerchGlShaders.java`):** Replaced the straight horizontal status-bar veil with a matching curved S-wave veil bleeding softly into the pastel Home sky.
+
 ## v3.9.9 (2026-12-25) — Locked Hands During Peek-Laugh, Instant `PerchA11y` Keystrokes & New Race Lines
 - **Locked keyboard hands (`PerchGlRig.java`):** Kept `B_SPINE` and `B_CHEST` pitch at `0` during idle peek/laugh so shoulders and hands never dip beneath Gboard — only `B_NECK` + `B_HEAD` bend forward to peek and back to laugh.
 - **Instant real-typing trigger (`res/xml/perch_a11y.xml`):** Reduced `notificationTimeout` from `200 ms` to `20 ms` so real keystrokes (`TYPE_VIEW_TEXT_CHANGED`) drive alternating hand clanks immediately.
