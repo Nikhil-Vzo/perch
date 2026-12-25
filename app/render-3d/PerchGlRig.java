@@ -113,8 +113,62 @@ final class PerchGlRig {
     final ByteBuffer facePosBuf;
     private final FloatBuffer facePosFloatView;
 
+    /** Compact binary motion-captured animation clip (P3A1, 20 fps quantized unit quaternions). */
+    static final class AnimClip {
+        final String name;
+        final int fps;
+        final int frameCount;
+        final float duration;
+        final boolean hasHipsPos;
+        final short[] hips;   // frameCount * 3 (scale 1000.0)
+        final short[] quats;  // frameCount * 24 * 4 (scale 32767.0)
+
+        AnimClip(String name, int fps, int frameCount, float duration, boolean hasHipsPos,
+                 short[] hips, short[] quats) {
+            this.name = name;
+            this.fps = fps;
+            this.frameCount = frameCount;
+            this.duration = duration;
+            this.hasHipsPos = hasHipsPos;
+            this.hips = hips;
+            this.quats = quats;
+        }
+    }
+
+    static AnimClip loadClip(String name, InputStream rawIn) throws IOException {
+        DataInputStream in = new DataInputStream(rawIn);
+        byte[] magic = new byte[4];
+        in.readFully(magic);
+        if (magic[0] != 'P' || magic[1] != '3' || magic[2] != 'A' || magic[3] != '1') {
+            throw new IOException("Expected P3A1 magic header for " + name);
+        }
+        int fps = readU16Int(in);
+        int frameCount = readU16Int(in);
+        float duration = readF32(in);
+        int flags = readU16Int(in);
+        boolean hasHips = (flags & 1) != 0;
+        if (fps <= 0 || frameCount < 2 || duration <= 0.01f) {
+            throw new IOException("Invalid P3A1 header for " + name);
+        }
+        short[] hips = new short[frameCount * 3];
+        short[] quats = new short[frameCount * 24 * 4];
+        for (int f = 0; f < frameCount; f++) {
+            int ho = f * 3;
+            hips[ho] = readU16(in);
+            hips[ho + 1] = readU16(in);
+            hips[ho + 2] = readU16(in);
+            int qo = f * 96;
+            for (int k = 0; k < 96; k++) {
+                quats[qo + k] = readU16(in);
+            }
+        }
+        return new AnimClip(name, fps, frameCount, duration, hasHips, hips, quats);
+    }
+
     // Pose & living state
     private String curPose = "idle";
+    private AnimClip activeClip = null;
+    private float clipTime = 0f;
     private float hipsTx, hipsTy, hipsTz;
     private float targetHipsTx, targetHipsTy, targetHipsTz;
     private float prevHeadX, prevHeadY, prevHeadZ;
@@ -682,6 +736,17 @@ final class PerchGlRig {
         setRQ(15, 0f, 0f, 0.22846f, 0.97355f);
     }
 
+    void setClip(AnimClip clip) {
+        if (clip == activeClip) return;
+        activeClip = clip;
+        clipTime = 0f;
+        if (clip != null && !firstUpdate) {
+            impulseY += 0.18f;
+            impulseX += (nextRand() - 0.5f) * 0.24f;
+        }
+    }
+    AnimClip getActiveClip() { return activeClip; }
+
     /** Accepts core poses, OWNverse Double Peace, dances, and all 41 Hermes strip poses. */
     void setPose(String rawPose) {
         String p = rawPose == null ? "idle" : rawPose.toLowerCase(Locale.US);
@@ -893,6 +958,12 @@ final class PerchGlRig {
             setB(B_L_UPPER_ARM, -0.04f, 0f, 0.72f); setB(B_L_LOWER_ARM, 0f, 0f, 0.35f);
             setB(B_R_UPPER_ARM, -0.04f, 0f, -0.72f); setB(B_R_LOWER_ARM, 0f, 0f, -0.35f);
             setHandOpen(true); setHandOpen(false);
+        } else if (p.equals("clap")) {
+            setMorphTarget(M_HAPPY, 0.95f);
+            setHandOpen(true); setHandOpen(false);
+        } else if (p.equals("relax")) {
+            setMorphTarget(M_RELAXED, 0.90f); setMorphTarget(M_HAPPY, 0.35f);
+            setHandOpen(true); setHandOpen(false);
         } else if (p.equals("fly")) {
             setMorphTarget(M_HAPPY, 1f);
             targetHipsTy = 0.03f;
@@ -966,7 +1037,50 @@ final class PerchGlRig {
         if (dt < 0f) dt = 0f;
         lastUpdateTime = time;
 
-        float poseLerp = 1f - (float) Math.exp(-7.5f * dt);
+        boolean usingClip = activeClip != null;
+        if (usingClip) {
+            AnimClip clip = activeClip;
+            float speed = 0.88f + 0.12f * energyMult;
+            clipTime += dt * speed;
+            while (clipTime >= clip.duration) clipTime -= clip.duration;
+            float fPos = clipTime * clip.fps;
+            int f0 = (int) fPos;
+            if (f0 >= clip.frameCount) f0 %= clip.frameCount;
+            int f1 = (f0 + 1) % clip.frameCount;
+            float u = fPos - (int) fPos;
+            if (clip.hasHipsPos) {
+                int h0 = f0 * 3, h1 = f1 * 3;
+                final float invH = 1f / 1000f;
+                targetHipsTx = (clip.hips[h0] + (clip.hips[h1] - clip.hips[h0]) * u) * invH;
+                targetHipsTy = (clip.hips[h0 + 1] + (clip.hips[h1 + 1] - clip.hips[h0 + 1]) * u) * invH;
+                targetHipsTz = (clip.hips[h0 + 2] + (clip.hips[h1 + 2] - clip.hips[h0 + 2]) * u) * invH;
+            }
+            int qBase0 = f0 * 96, qBase1 = f1 * 96;
+            final float invQ = 1f / 32767f;
+            for (int bi = 0; bi < 22 && bi < bodyBoneCount; bi++) {
+                int i0 = qBase0 + bi * 4, i1 = qBase1 + bi * 4;
+                float ax = clip.quats[i0] * invQ, ay = clip.quats[i0 + 1] * invQ;
+                float az = clip.quats[i0 + 2] * invQ, aw = clip.quats[i0 + 3] * invQ;
+                float bx = clip.quats[i1] * invQ, by = clip.quats[i1 + 1] * invQ;
+                float bz = clip.quats[i1 + 2] * invQ, bw = clip.quats[i1 + 3] * invQ;
+                if (ax * bx + ay * by + az * bz + aw * bw < 0f) {
+                    bx = -bx; by = -by; bz = -bz; bw = -bw;
+                }
+                float qx = ax + (bx - ax) * u, qy = ay + (by - ay) * u;
+                float qz = az + (bz - az) * u, qw = aw + (bw - aw) * u;
+                float n = (float) Math.sqrt(qx * qx + qy * qy + qz * qz + qw * qw);
+                int o = bi * 4;
+                if (n > 1e-6f) {
+                    float invN = 1f / n;
+                    tgtBodyQ[o] = qx * invN; tgtBodyQ[o + 1] = qy * invN;
+                    tgtBodyQ[o + 2] = qz * invN; tgtBodyQ[o + 3] = qw * invN;
+                } else {
+                    tgtBodyQ[o] = 0f; tgtBodyQ[o + 1] = 0f; tgtBodyQ[o + 2] = 0f; tgtBodyQ[o + 3] = 1f;
+                }
+            }
+        }
+
+        float poseLerp = 1f - (float) Math.exp((usingClip ? -16.0f : -7.5f) * dt);
         float handLerp = 1f - (float) Math.exp(-11.0f * dt);
         float morphLerp = 1f - (float) Math.exp(-9.5f * dt);
 
@@ -999,9 +1113,10 @@ final class PerchGlRig {
         float tapJump = (float) Math.sin(tapBounce * 3.14159265f) * 0.035f;
 
         boolean isKbdPeek = curPose.equals("kbd_peek");
-        float hTx = hipsTx + sway * (isKbdPeek ? 0.0028f : 0.011f) * energy;
-        float hTy = hipsTy + breath * (isKbdPeek ? 0.0018f : 0.0042f) * energy + tapJump - landDip * (isKbdPeek ? 0.022f : 0.045f);
-        float hTz = hipsTz + breathSlow * (isKbdPeek ? 0.0015f : 0.003f) * energy;
+        float mocapSwayScale = usingClip ? 0.0f : 1.0f;
+        float hTx = hipsTx + sway * (isKbdPeek ? 0.0028f : 0.011f) * energy * mocapSwayScale;
+        float hTy = hipsTy + breath * (isKbdPeek ? 0.0018f : 0.0042f) * energy * mocapSwayScale + tapJump - landDip * (isKbdPeek ? 0.022f : 0.045f);
+        float hTz = hipsTz + breathSlow * (isKbdPeek ? 0.0015f : 0.003f) * energy * mocapSwayScale;
         float kbdDecay = (float) Math.exp(-13.0f * dt);
         kbdTapL *= kbdDecay; if (kbdTapL < 0.002f) kbdTapL = 0f;
         kbdTapR *= kbdDecay; if (kbdTapR < 0.002f) kbdTapR = 0f;
@@ -1010,6 +1125,12 @@ final class PerchGlRig {
         for (int i = 0; i < frameRot.length; i++) frameRot[i] = 0f;
         for (int i = 0; i < preRot.length; i++) preRot[i] = 0f;
 
+        if (usingClip) {
+            // Preserve pure motion-captured silhouette; layer only subtle eye/head gaze + tap bounce!
+            addRot(B_HEAD, gazeY * 0.09f * gazeStrength - tapBounce * 0.04f,
+                gazeX * 0.14f * gazeStrength, -gazeX * 0.03f * gazeStrength);
+            addRot(B_SPINE, -tapBounce * 0.03f, 0f, 0f);
+        } else {
         addRot(B_HIPS, breathSlow * 0.012f * energy + landDip * 0.05f, sway2 * 0.045f * energy, sway * 0.022f * energy);
         addRot(B_SPINE, breath * 0.018f * energy - tapBounce * 0.06f + landDip * 0.07f, -sway2 * 0.025f * energy, -sway * 0.018f * energy);
         addRot(B_CHEST, breath * 0.024f * energy, -sway2 * 0.02f * energy, -sway * 0.016f * energy);
@@ -1248,6 +1369,7 @@ final class PerchGlRig {
             addRot(B_L_UPPER_LEG, -breath * 0.015f * energy, 0f, -sway * 0.018f * energy);
             addRot(B_R_UPPER_LEG, -breath * 0.015f * energy, 0f, -sway * 0.018f * energy);
         }
+        } // end !usingClip
 
         // Update shirt/skirt hem springs AND follow upper-leg swing so thighs NEVER poke through fabric!
         float hemForce = clamp(sway * 0.6f + yawVelInput * 0.16f + impulseX * 0.7f, -1.6f, 1.6f);
@@ -1260,7 +1382,7 @@ final class PerchGlRig {
         float lLegZ = frameRot[B_L_UPPER_LEG * 3 + 2] + curRot[B_L_UPPER_LEG * 3 + 2];
         float rLegX = frameRot[B_R_UPPER_LEG * 3] + curRot[B_R_UPPER_LEG * 3];
         float rLegZ = frameRot[B_R_UPPER_LEG * 3 + 2] + curRot[B_R_UPPER_LEG * 3 + 2];
-        if (useQuatBodyPose) {
+        if (useQuatBodyPose || usingClip) {
             lLegX = curBodyQ[B_L_UPPER_LEG * 4] * 2f; lLegZ = curBodyQ[B_L_UPPER_LEG * 4 + 2] * 2f;
             rLegX = curBodyQ[B_R_UPPER_LEG * 4] * 2f; rLegZ = curBodyQ[B_R_UPPER_LEG * 4 + 2] * 2f;
         }

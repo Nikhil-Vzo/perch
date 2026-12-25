@@ -427,8 +427,41 @@ public final class PerchGlScene {
         uploadMesh(3, rig.lHandMesh, rig.lHandMesh.posBuf, GLES20.GL_STATIC_DRAW);
         uploadMesh(4, rig.rHandMesh, rig.rHandMesh.posBuf, GLES20.GL_STATIC_DRAW);
         activeCharacter = isA ? CHAR_AVATAR_A : CHAR_COMPANION;
-        rig.setPose(pendingPose);
+        applyPoseAndClip(pendingPose);
         poseDirty = false;
+    }
+
+    private static String clipNameForPose(String pose) {
+        if (pose == null) return null;
+        String p = pose.toLowerCase(java.util.Locale.US);
+        if ("rumba".equals(p)) return "rumba";
+        if ("hiphop".equals(p)) return "hiphop";
+        if ("walk".equals(p)) return "walk";
+        if ("wave".equals(p) || "wave2".equals(p)) return "wave";
+        if ("think".equals(p)) return "thinking";
+        if ("clap".equals(p) || "cheer".equals(p)) return "clap";
+        if ("relax".equals(p) || "stand".equals(p)) return "relax";
+        if ("happy".equals(p) || "dance".equals(p)) return "happy_idle";
+        return null;
+    }
+
+    private void applyPoseAndClip(String pose) {
+        if (rig == null) return;
+        rig.setPose(pose);
+        if (stripBustMode || kbdPeekMode) {
+            rig.setClip(null);
+            return;
+        }
+        String cn = clipNameForPose(pose);
+        if (cn == null) {
+            rig.setClip(null);
+            return;
+        }
+        try {
+            rig.setClip(PerchAssetCache.getClip(ctx, cn));
+        } catch (Throwable t) {
+            rig.setClip(null);
+        }
     }
 
     /** Zero-allocation per-frame simulation & GLES 2.0 draw. */
@@ -449,7 +482,7 @@ public final class PerchGlScene {
         // 1. Drain thread-safe commands
         if (poseDirty) {
             poseDirty = false;
-            rig.setPose(pendingPose);
+            applyPoseAndClip(pendingPose);
         }
         if (tapPending) {
             tapPending = false;

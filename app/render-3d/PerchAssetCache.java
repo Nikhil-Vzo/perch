@@ -24,6 +24,10 @@ final class PerchAssetCache {
     private static final Object LOCK = new Object();
     private static final Map<String, PerchGlRig.Template> TEMPLATES = new HashMap<String, PerchGlRig.Template>();
     private static final Map<String, Bitmap> TEXTURES = new HashMap<String, Bitmap>();
+    private static final Map<String, PerchGlRig.AnimClip> CLIPS = new HashMap<String, PerchGlRig.AnimClip>();
+    private static final String[] PRELOAD_CLIPS = {
+        "rumba", "hiphop", "walk", "wave", "happy_idle", "thinking", "clap", "relax"
+    };
     private static volatile boolean preloadStarted = false;
 
     private PerchAssetCache() {}
@@ -42,8 +46,11 @@ final class PerchAssetCache {
                 long t0 = System.nanoTime();
                 warmCharacter(appCtx, PerchGlScene.CHAR_COMPANION);
                 warmCharacter(appCtx, PerchGlScene.CHAR_AVATAR_A);
+                for (int i = 0; i < PRELOAD_CLIPS.length; i++) {
+                    try { getClip(appCtx, PRELOAD_CLIPS[i]); } catch (Throwable ignored) {}
+                }
                 long ms = (System.nanoTime() - t0) / 1_000_000L;
-                Log.i(TAG, "Preloaded both 3D rigs + textures in " + ms + " ms");
+                Log.i(TAG, "Preloaded both 3D rigs, textures, and " + CLIPS.size() + " P3A1 clips in " + ms + " ms");
             }
         }, "PerchPreload");
         t.setDaemon(true);
@@ -109,6 +116,27 @@ final class PerchAssetCache {
             }
             TEXTURES.put(assetPath, decoded);
             return decoded;
+        }
+    }
+
+    static PerchGlRig.AnimClip getClip(Context ctx, String clipName) throws IOException {
+        if (clipName == null || clipName.isEmpty()) return null;
+        synchronized (LOCK) {
+            PerchGlRig.AnimClip cached = CLIPS.get(clipName);
+            if (cached != null) return cached;
+        }
+        PerchGlRig.AnimClip loaded;
+        InputStream is = ctx.getAssets().open("anims/" + clipName + ".p3a");
+        try {
+            loaded = PerchGlRig.loadClip(clipName, is);
+        } finally {
+            is.close();
+        }
+        synchronized (LOCK) {
+            PerchGlRig.AnimClip existing = CLIPS.get(clipName);
+            if (existing != null) return existing;
+            CLIPS.put(clipName, loaded);
+            return loaded;
         }
     }
 

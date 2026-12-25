@@ -1,5 +1,21 @@
 # Changelog
 
+## v3.10.0 (2026-12-25) — Real Motion-Captured `.vrma` Playback (`P3A1`)
+- **Replaced procedural dance/walk sine-wave loops with real keyframed mocap playback (`PerchGlRig.java`, `PerchAssetCache.java`, `PerchGlScene.java`, `render-3d/bake-vrma.mjs`):**
+  - Added compact binary **`P3A1`** format (`14 B` header + `198 B/frame`: `hipsDx/Dy/Dz` + `24 × 4 × int16` unit quaternions at `20 fps`, smoothly NLERP'd at `60 fps` with zero per-frame heap allocations).
+  - Retargeted 8 motion-captured clips into `app/assets/anims/` (`117.7 KB` raw / `94 KB` compressed in APK — only `+98 KB` APK growth to `4,761,064` B / `4.54 MB`):
+    - **`rumba.p3a`** (`2.33 s`, Latin hip sway & arm styling)
+    - **`hiphop.p3a`** (`7.04 s`, wide bounce groove & arm swing-outs)
+    - **`walk.p3a`** (`1.17 s`, seamless in-place runway catwalk with linear Z drift stripped)
+    - **`wave.p3a`** (`4.71 s`, full-body friendly wave)
+    - **`happy_idle.p3a`** (`2.92 s`, expressive upbeat idle)
+    - **`thinking.p3a`** (`3.93 s`, MIT `VRMC_vrm_animation` v1.0)
+    - **`clap.p3a`** (`3.93 s`, MIT `VRMC_vrm_animation` v1.0)
+    - **`relax.p3a`** (`3.93 s`, MIT overhead stretch `VRMC_vrm_animation` v1.0)
+  - Full-body `.p3a` clips play automatically on the Home & Lock screen (`!stripBustMode && !kbdPeekMode`), preserving exact top-bar bust framing and locked Gboard keyboard hands.
+  - Preloaded in `PerchAssetCache` alongside both 3D rigs and textures (`730 ms` cold start on `RMX1941`).
+  - Added **`Clap`** and **`Relax`** to Pose & Animation Studio (`Main.java` `HOME_POSES` / `EVENT_POSES`), verified live on `RMX1941` (`Rumba`, `Hip-Hop`, `Walk`, `Wave`, `Relax`, `Double Peace`).
+
 ## v3.9.11 (2026-12-25) — Deeper Curved S-Wave & Nav-Bar Color Bleed
 - **AI top bar (`Main.java` `StripBgView`):** Deepened the asymmetric S-wave (`+18 px` cradle under Perch to `-24 px` lift across the status bar), bumped strip window height to `256 px`, strengthened the curved rim stroke (`2.2 px`), and added a `50 px` translucent pastel color bleed (`0x78` → `0x32` → `0x00`) flowing directly through the status/nav bar below.
 - **Home screen (`PerchGlShaders.java`):** Deepened the matching S-wave veil amplitude (`0.018`) and bleed depth so the curved tint reads clearly across the top band into the Home sky.

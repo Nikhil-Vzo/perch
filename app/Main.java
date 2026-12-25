@@ -1,4 +1,4 @@
-﻿package local.c2.perch;
+package local.c2.perch;
 
 import android.app.*;
 import android.app.usage.*;
@@ -66,9 +66,9 @@ public class Main extends Activity {
  }
 
  static final String[] HOME_POSES = {
-  "Auto", "Double Peace", "Peace", "Standing", "A-Shape", "T-Shape", "Walk", "Typing", "Rumba", "Hip-Hop", "Wave", "Happy", "Think", "Nap"
+  "Auto", "Double Peace", "Peace", "Standing", "A-Shape", "T-Shape", "Walk", "Typing", "Rumba", "Hip-Hop", "Wave", "Happy", "Think", "Clap", "Relax", "Nap"
  };
- static final String[] EVENT_POSES = { "Auto", "Double Peace", "Peace", "Wave", "Happy", "Typing", "Rumba", "Hip-Hop", "Walk", "Wink" };
+ static final String[] EVENT_POSES = { "Auto", "Double Peace", "Peace", "Wave", "Happy", "Typing", "Rumba", "Hip-Hop", "Walk", "Clap", "Wink" };
  static final String[] ENERGY_MODES = { "Calm", "Lively", "Party" };
 
  static String poseId(String label) {
@@ -86,6 +86,8 @@ public class Main extends Activity {
    case "Wave": return "wave";
    case "Happy": return "happy";
    case "Think": return "think";
+   case "Clap": return "clap";
+   case "Relax": return "relax";
    case "Wink": return "wink";
    case "Nap": return "nap";
    default: return "";
@@ -183,7 +185,7 @@ public class Main extends Activity {
   if (!prefs(c).getBoolean("enabled", false) || !Settings.canDrawOverlays(c)) return;
   try { c.startForegroundService(intent); }
   catch (SecurityException | IllegalStateException e) {
-   serviceState = "Start blocked Â· tap Start";
+   serviceState = "Start blocked · tap Start";
    android.util.Log.w("Perch", "Service start blocked", e);
   }
  }
@@ -366,9 +368,9 @@ public class Main extends Activity {
 
  void refresh() {
   boolean usage = getSystemService(AppOpsManager.class).checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), PK) == 0;
-  status.setText((!Settings.canDrawOverlays(this) ? "Overlay permission needed" : p.getBoolean("enabled", false) ? serviceState : "Paused") + "   Â·   App access " + (usage ? "available" : "off"));
-  if (wallStatus != null) wallStatus.setText("Live wallpaper: " + (isWallActive(this) ? "Active (Living 3D Home ON)" : "Not set â€” tap below to enable"));
-  if (privStatus != null) privStatus.setText("Message/call access: " + (notificationAccessEnabled(this) ? "granted" : "not granted") + "   Â·   Typing access: " + (typingAccessEnabled(this) ? "granted" : "not granted"));
+  status.setText((!Settings.canDrawOverlays(this) ? "Overlay permission needed" : p.getBoolean("enabled", false) ? serviceState : "Paused") + "   ·   App access " + (usage ? "available" : "off"));
+  if (wallStatus != null) wallStatus.setText("Live wallpaper: " + (isWallActive(this) ? "Active (Living 3D Home ON)" : "Not set — tap below to enable"));
+  if (privStatus != null) privStatus.setText("Message/call access: " + (notificationAccessEnabled(this) ? "granted" : "not granted") + "   ·   Typing access: " + (typingAccessEnabled(this) ? "granted" : "not granted"));
  }
 
  void stopLocation(String msg) {
@@ -440,12 +442,12 @@ public class Main extends Activity {
   ScrollView sc = new ScrollView(this); sc.setBackgroundColor(0xfffff8e9);
   box = new LinearLayout(this); box.setOrientation(1); box.setPadding(dp(20), dp(16), dp(20), dp(32)); sc.addView(box); setContentView(sc);
   if (!p.contains("enabled") && Settings.canDrawOverlays(this)) { p.edit().putBoolean("enabled", true).apply(); launch(this, "wave"); }
-  label("Friendâ€™s Perch", 30).setTypeface(Typeface.DEFAULT_BOLD);
+  label("Friend’s Perch", 30).setTypeface(Typeface.DEFAULT_BOLD);
   status = label("", 14);
   LinearLayout r = row();
   button(r, "Start", v -> start("happy"));
   button(r, "Pause", v -> { pause(this); refresh(); Toast.makeText(this, "See you later, Friend.", Toast.LENGTH_SHORT).show(); });
-  label("Location (optional Â· foreground only)", 20);
+  label("Location (optional · foreground only)", 20);
   locStatus = label("Location: Off", 14);
   r = row();
   button(r, "Check location", v -> checkLocation());
@@ -456,11 +458,11 @@ public class Main extends Activity {
   r = row(); button(r, "Stretch", v -> start("stand")); button(r, "Break", v -> start("rest")); button(r, "Surprise", v -> start("wow"));
   r = row(); button(r, "Call", v -> start("Ring")); button(r, "Alarm", v -> start("Alarm")); button(r, "Peek", v -> start("Peek"));
   r = row(); button(r, "Side-eye", v -> start("sideeye")); button(r, "Angry", v -> start("angry"));
-  label("Night study  Â·  IST", 20);
-  label("3rd year B.Tech CSE   /   Semester 6 from Jan 4\nJava & DSA   Â·   Monday = 1, Sunday = 7", 14);
-  toggle("college", "Weekdays from 7:30 AM Â· College", true);
+  label("Night study  ·  IST", 20);
+  label("3rd year B.Tech CSE   /   Semester 6 from Jan 4\nJava & DSA   ·   Monday = 1, Sunday = 7", 14);
+  toggle("college", "Weekdays from 7:30 AM · College", true);
   toggle("study", "Study nudges", true);
-  label("Days   Start   End   Subject  Â·  One session per line", 13);
+  label("Days   Start   End   Subject  ·  One session per line", 13);
   box.setFocusableInTouchMode(true); box.requestFocus();
   EditText plan = new EditText(this); plan.setText(p.getString("plan", PLAN)); plan.setTextSize(15); plan.setMinLines(2); plan.setTextColor(0xff33294c); plan.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff84644f)); box.addView(plan);
   button(row(), "Save schedule", v -> {
@@ -506,7 +508,7 @@ public class Main extends Activity {
     WallpaperManager.getInstance(Main.this).clear(WallpaperManager.FLAG_LOCK);
     Toast.makeText(Main.this, "Cleared separate lock image so ColorOS uses Live Home when supported.", Toast.LENGTH_LONG).show();
    } catch (IOException | RuntimeException e) {
-    Toast.makeText(Main.this, "ColorOS kept separate lock wallpaper â€” Interactive Lockscreen covers it!", Toast.LENGTH_LONG).show();
+    Toast.makeText(Main.this, "ColorOS kept separate lock wallpaper — Interactive Lockscreen covers it!", Toast.LENGTH_LONG).show();
    }
   });
   toggle("classicCream", "Keep warm cream bg inside apps", true);
@@ -516,7 +518,7 @@ public class Main extends Activity {
   toggle("lockInteractive", "Interactive 3D lockscreen (drag to spin)", true);
   toggle("lockBubble", "Greeting bubble on lockscreen", true);
   toggle("homeTopBand", "Ambient top band on Home (fills notch area)", true);
-  label("Pose & Animation Studio (3.9.11)", 20);
+  label("Pose & Animation Studio (3.10.0)", 20);
   picker("character", "3D Character", CHARACTERS, CHARACTERS[0]);
   picker("homePose", "Home & Lock position / dance", HOME_POSES, "Auto");
   picker("animCharging", "Animation while charging", EVENT_POSES, "Happy");
@@ -538,11 +540,11 @@ public class Main extends Activity {
    p.edit().putString("lockName", n).apply();
    Toast.makeText(Main.this, "Lockscreen will greet " + n, Toast.LENGTH_SHORT).show();
   });
-  label("Perch overlays ColorOS's lock screen and requests keyguard dismissal on swipe/tap â€” it never sets a PIN, pattern, or password. Vendor face unlock and swipe-only unlock keep working; hardware face-unlock itself is proprietary to ColorOS.", 13);
+  label("Perch overlays ColorOS's lock screen and requests keyguard dismissal on swipe/tap — it never sets a PIN, pattern, or password. Vendor face unlock and swipe-only unlock keep working; hardware face-unlock itself is proprietary to ColorOS.", 13);
   toggle("idle30fps", "Adaptive 60/30 fps battery pacing", true);
   label("Real-time 3D OpenGL ES 2.0 companion with inertial drag-to-rotate, natural hair/body motion, spring flights, and 0% CPU when hidden or screen off.", 13);
   label("Personality", 20);
-  toggle("cornerClock", "Small corner clock Â· IST", true);
+  toggle("cornerClock", "Small corner clock · IST", true);
   toggle("chatter", "Occasional idle comments", true);
   button(row(), "How many frames do you have?", v -> start("Collection"));
   toggle("body", "Occasional full-body poses", true);
@@ -1218,7 +1220,7 @@ public class Main extends Activity {
     else if (!Character.isISOControl(ch)) b.append(ch);
    }
    String t = b.toString().trim();
-   if (t.length() > max) t = t.substring(0, Math.max(1, max - 1)).trim() + "â€¦";
+   if (t.length() > max) t = t.substring(0, Math.max(1, max - 1)).trim() + "…";
    return t;
   }
 
@@ -1635,7 +1637,7 @@ public class Main extends Activity {
    float kbdY = Math.max(240f, kbTop - 86f);
    kbdFlyDown = goingDown;
    kbdFlyUp = !goingDown;
-   if (stripGl != null) stripGl.setActive(false); // single Perch â€” never duplicate at top during flight!
+   if (stripGl != null) stripGl.setActive(false); // single Perch — never duplicate at top during flight!
    if (stripRoot != null) stripRoot.setAlpha(1f);
    flyOverlay = new FlyGlOverlay(this, flyListener);
    flyOverlay.setCharacter(activeCharacterId(this));
@@ -2343,7 +2345,7 @@ public class Main extends Activity {
      }
     }
 
-    // Quiet corner clock at top-right (or top-left when mirrored) â€” cached once per minute!
+    // Quiet corner clock at top-right (or top-left when mirrored) — cached once per minute!
     if (p.getBoolean("cornerClock", true)) {
      long minKey = ms / 60000L;
      if (minKey != cachedClockMin) { cachedClockMin = minKey; cachedClockStr = Rules.clock(ms); }
@@ -3039,7 +3041,7 @@ public class Main extends Activity {
     String msg;
     if (t < tapLineUntilMs && !tapLineOverride.isEmpty()) msg = tapLineOverride;
     else if (locked) msg = prefs(HomeWall.this).getBoolean("lockBubble", true) ? Rules.safeLockGreeting(ms, prefs(HomeWall.this).getString("lockName", "Friend")) : "";
-    else if (livePaused) msg = "Paused â€” tap Start in Perch";
+    else if (livePaused) msg = "Paused — tap Start in Perch";
     else if (!liveText.isEmpty()) msg = liveText;
     else if (!liveSubject.isEmpty()) msg = "Time for " + liveSubject + "!";
     else msg = "Home sweet home, Friend.";
@@ -3148,7 +3150,7 @@ public class Main extends Activity {
      updateHudQuad(bandMode);
      hudBmp.eraseColor(0);
      if (bandMode) {
-      // Minimal editorial typography floating directly on the living sky â€” ZERO boxy card, ZERO emojis, ZERO candy pills!
+      // Minimal editorial typography floating directly on the living sky — ZERO boxy card, ZERO emojis, ZERO candy pills!
       boolean nightDark = ((clockCol >> 16) & 0xFF) > 180;
       int inkPrimary = nightDark ? 0xFFF4EFFA : 0xFF362840;
       int inkQuiet = nightDark ? 0xFFC5B6DC : 0xFF75608A;
